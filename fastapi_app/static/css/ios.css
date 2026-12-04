@@ -3,18 +3,14 @@
    ============================================================
    Loaded last, after tokens.css plus either base.css and
    components.css (app pages) or landing.css (the landing page).
-   It keeps the brand (butter yellow, ink, charcoal, sage,
-   Cabinet Grotesk and Satoshi) and adds the iOS feel:
+   It finishes the light, minimal iOS skin:
 
    - a light grey grouped ground with white, softly shadowed cells
-   - iOS radii (16px cells, 14px buttons and inputs, 7px badges)
-   - iOS segmented controls: grey track, ink thumb with yellow text
+   - iOS radii (16px cells, 12px buttons and inputs, 7px badges)
+   - iOS segmented controls: grey track, white thumb, label text
    - grouped section labels and hairline separators
-   - a bottom tab bar on phones (components/tabbar.html)
-
-   The page's main object (the search form, the primary journey
-   card) keeps its ink border and hard shadow, so the brutalist
-   accent still marks "this is the thing to use".
+   - one blue accent for the primary action and the current tab
+   - a frosted bottom tab bar on phones (components/tabbar.html)
 
    Every value comes from tokens.css (see the "iOS layer" block).
    ============================================================ */
@@ -35,13 +31,13 @@ body:not(.landing) {
 
 .card--interactive:hover {
   transform: none;
-  box-shadow: var(--ios-shadow-soft), 0 0 0 2px var(--ink);
+  box-shadow: var(--shadow-lg);
 }
 
-/* The main object on a page keeps the brutalist edge. */
+/* The main object on a page lifts a little higher, nothing louder. */
 .card--search,
 .card--elevated {
-  border-color: var(--ink);
+  border-color: transparent;
   box-shadow: var(--shadow-std);
 }
 
@@ -70,17 +66,26 @@ body:not(.landing) {
 .recent-label,
 .locate-chips__label {
   font-size: var(--ios-label-caps);
+  font-weight: var(--weight-regular);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--text-tertiary);
 }
 
 /* ------------------------------------------------------------
-   Inputs
+   Inputs: grey filled fields, accent ring on focus
    ------------------------------------------------------------ */
 .form-input,
 .combobox-input {
   border-radius: var(--ios-radius-btn);
+  border-color: var(--separator);
+  box-shadow: none;
+}
+
+.form-input:focus,
+.combobox-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-focus);
 }
 
 /* ------------------------------------------------------------
@@ -99,17 +104,20 @@ body:not(.landing) {
 .segmented-label,
 .tab-btn,
 .tab {
+  border: none;
   border-radius: var(--ios-radius-seg);
   min-height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-weight: var(--weight-medium);
+  color: var(--ink);
 }
 
 .segmented-label:hover,
 .tab-btn:hover,
 .tab:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--fill-hover);
 }
 
 .segmented-input:checked + .segmented-label,
@@ -117,37 +125,72 @@ body:not(.landing) {
 .tab-btn.active:hover,
 .tab.active,
 .tab.active:hover {
-  background: var(--ink);
-  color: var(--yellow);
+  background: var(--ios-thumb);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--ios-thumb-shadow);
 }
 
 /* ------------------------------------------------------------
-   Buttons: rounder; the primary action is a flat ink slab
+   Buttons: the primary action is a flat blue capsule
    ------------------------------------------------------------ */
 .btn {
   border-radius: var(--ios-radius-btn);
+  box-shadow: none;
+}
+
+.btn:hover,
+.btn:active {
+  transform: none;
+  box-shadow: none;
 }
 
 .btn-primary,
 a.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
   box-shadow: none;
 }
 
-.btn-primary:hover,
+.btn-primary:hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
 .btn-primary:active {
-  transform: none;
-  box-shadow: none;
-  background: var(--gold-hover);
+  background: var(--accent-press);
+}
+
+/* Secondary buttons: grey fill, accent label (iOS "gray" style) */
+.btn-secondary,
+.btn-ghost {
+  background: var(--ios-track);
+  border-color: transparent;
+  color: var(--accent-text);
+}
+
+.btn-secondary:hover,
+.btn-ghost:hover {
+  background: var(--fill-press);
+  color: var(--accent-text);
 }
 
 .btn-swap,
 .btn-reverse {
   border-radius: var(--radius-full);
-  background: var(--yellow);
+  border-color: transparent;
+  background: var(--ios-track);
+  color: var(--accent-text);
 }
 
-/* Buttons that live inside a cell sit flat on it (no hard shadow),
-   like iOS inline buttons. Hover darkens instead of pressing in. */
+.btn-swap:hover,
+.btn-reverse:hover {
+  background: var(--fill-press);
+}
+
+/* Buttons that live inside a cell sit flat on it, like iOS inline
+   buttons. Hover darkens the fill instead of moving the button. */
 .btn-swap,
 .btn-reverse,
 .btn-locate,
@@ -162,63 +205,48 @@ a.btn-primary {
   border-radius: var(--radius-full);
 }
 
+.btn-locate {
+  border-color: transparent;
+  background: var(--ios-track);
+  color: var(--accent-text);
+}
+
 /* ------------------------------------------------------------
    Trust strip and alerts: soft cells
    ------------------------------------------------------------ */
-/* A grouped caption cell on the grey ground: no ink edge, so the
-   legal lines stay quiet and never compete with departure times. */
+/* A grouped caption cell on the grey ground: no edge, so the legal
+   lines stay quiet and never compete with departure times. */
 .trust-strip {
-  border-left: none;
+  border: none;
   border-radius: var(--ios-radius-cell);
   background: var(--ios-surface);
 }
 
 .alert {
+  border: none;
   border-radius: var(--ios-radius-cell);
 }
 
 /* ------------------------------------------------------------
-   Landing page: same radii, soft feature cells
+   Landing page: same radii as the app
    ------------------------------------------------------------ */
-.landing .landing-btn,
+.landing .landing-btn {
+  border-radius: var(--radius-full);
+}
+
 .landing .landing-compare__after,
-.landing .landing-final {
-  border-radius: var(--ios-radius-btn);
+.landing .landing-final,
+.landing .landing-feature,
+.landing .landing-bento__card {
+  border-radius: var(--ios-radius-cell);
 }
 
 .landing .landing-mockup {
   border-radius: 28px;
 }
 
-.landing .landing-feature,
-.landing .landing-bento__card {
-  border-radius: var(--ios-radius-cell);
-}
-
 .landing .landing-feature__icon {
-  border-radius: 9px;
-}
-
-/* Buttons and the eyebrow pill sit flat (iOS); the hero mockup,
-   the "With Halte" panel and the final call to action keep the
-   hard shadow as the page's brutalist accents. */
-.landing .landing-pill,
-.landing .landing-btn,
-.landing .landing-btn:hover,
-.landing .landing-btn:active {
-  box-shadow: none;
-  transform: none;
-}
-
-.landing .landing-btn:hover {
-  filter: brightness(0.94);
-}
-
-/* Feature and audience cards become soft grouped cells. */
-.landing .landing-feature,
-.landing .landing-bento__card {
-  border-color: transparent;
-  box-shadow: var(--ios-shadow-soft);
+  border-radius: 10px;
 }
 
 /* ------------------------------------------------------------
@@ -243,8 +271,8 @@ a.btn-primary {
     height: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px));
     padding: 6px var(--sp-6) env(safe-area-inset-bottom, 0px);
     background: var(--tabbar-bg);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: var(--ios-blur);
+    backdrop-filter: var(--ios-blur);
     border-top: var(--ios-hairline);
   }
 
@@ -253,10 +281,11 @@ a.btn-primary {
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    gap: 3px;
+    gap: 2px;
     min-height: 44px;
     font-family: var(--font-body);
-    font-size: 11px;
+    font-size: 10px;
+    font-weight: var(--weight-medium);
     color: var(--text-tertiary);
     text-decoration: none;
   }
@@ -267,21 +296,16 @@ a.btn-primary {
   }
 
   .tabbar__icon {
-    width: 58px;
-    height: 30px;
-    border-radius: 15px;
+    width: 44px;
+    height: 28px;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background var(--duration-fast) ease;
   }
 
+  /* iOS marks the current tab by tinting its icon and label. */
   .tabbar__item[aria-current="page"] {
-    color: var(--ink);
-  }
-
-  .tabbar__item[aria-current="page"] .tabbar__icon {
-    background: var(--yellow);
+    color: var(--accent-text);
   }
 
   /* Keep page content and footers clear of the fixed bar. */

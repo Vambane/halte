@@ -3,8 +3,8 @@
    ============================================================
    Cards, forms, buttons, tabs, badges, journey visuals,
    alerts, empty / loading / error states.
-   Neo-Brutalist, matching the landing page: 2px ink borders,
-   hard offset shadows, yellow fills under ink text.
+   Light minimal iOS, matching the landing page: white cells,
+   hairlines, soft shadows, one blue accent (tokens.css).
    ============================================================ */
 
 /* ============================================================
@@ -12,7 +12,7 @@
    ============================================================ */
 .card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-std);
   padding: var(--sp-6);
@@ -25,8 +25,8 @@
 }
 
 .card--interactive:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--ink);
+  transform: none;
+  box-shadow: var(--shadow-lg);
 }
 
 /* The search form is the page's main object: the landing's large shadow */
@@ -34,12 +34,10 @@
   box-shadow: var(--shadow-lg);
 }
 
-/* Load-shedding affected: yellow edge strip inside the ink border */
+/* Load-shedding affected: a slim amber edge on the left of the cell */
 .card--ls-affected {
-  border-left-width: 8px;
-  border-left-color: var(--ink);
   background:
-    linear-gradient(var(--yellow), var(--yellow)) left / 6px 100% no-repeat,
+    linear-gradient(var(--warning), var(--warning)) left / 4px 100% no-repeat,
     var(--bg-card);
 }
 
@@ -50,7 +48,7 @@
   flex-wrap: wrap;
   padding-bottom: var(--sp-4);
   margin-bottom: var(--sp-4);
-  border-bottom: var(--border-width) solid var(--ink);
+  border-bottom: var(--border-width) solid var(--border);
 }
 
 .card-title {
@@ -81,7 +79,7 @@
 .form-label {
   font-family: var(--font-display);
   font-size: var(--text-md);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
   letter-spacing: -0.02em;
 }
@@ -96,7 +94,7 @@
   font-weight: 500;
   color: var(--text-primary);
   background: var(--bg-input);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   transition: box-shadow var(--duration-fast) ease,
               background var(--duration-fast) ease;
@@ -105,7 +103,7 @@
 
 .form-input:hover,
 .combobox-input:hover {
-  background: var(--yellow-tint);
+  background: var(--fill-hover);
 }
 
 /* Focus: the field lifts onto a hard shadow, like a pressed-up button */
@@ -165,7 +163,7 @@
   max-height: 260px;
   overflow-y: auto;
   background: var(--bg-overlay);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-std);
   list-style: none;
@@ -189,7 +187,7 @@
 .combobox-option:hover,
 .combobox-option[aria-selected="true"],
 .combobox-option.highlighted {
-  background: var(--yellow);
+  background: var(--accent-tint);
   color: var(--ink);
 }
 
@@ -217,7 +215,7 @@
   flex-wrap: wrap;
   gap: 2px;
   background: var(--paper);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   padding: 3px;
@@ -241,7 +239,7 @@
   padding: var(--sp-2) var(--sp-4);
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
   border-radius: var(--radius-sm);
@@ -253,16 +251,16 @@
 }
 
 .segmented-label:hover {
-  background: var(--yellow-tint);
+  background: var(--fill-hover);
 }
 
 .segmented-input:checked + .segmented-label {
-  background: var(--ink);
-  color: var(--yellow);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .segmented-input:focus-visible + .segmented-label {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--border);
   outline-offset: 2px;
 }
 
@@ -279,11 +277,11 @@
   padding: var(--sp-3) var(--sp-6);
   font-family: var(--font-display);
   font-size: var(--text-md);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--ink);
   background: var(--paper);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-std);
   cursor: pointer;
@@ -295,21 +293,21 @@
 }
 
 .btn:hover {
-  transform: translate(2px, 2px);
+  transform: none;
   box-shadow: var(--shadow-sm);
   text-decoration: none;
 }
 
 .btn:active {
-  transform: translate(4px, 4px);
+  transform: none;
   box-shadow: none;
 }
 
 .btn-primary,
 .btn-primary:hover,
 a.btn-primary {
-  background: var(--ink);
-  color: var(--yellow);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-ghost,
@@ -320,7 +318,7 @@ a.btn-primary {
 
 .btn-ghost:hover,
 .btn-secondary:hover {
-  background: var(--yellow);
+  background: var(--accent-tint);
   color: var(--ink);
 }
 
@@ -333,7 +331,7 @@ a.btn-primary {
 }
 
 .btn-icon:hover {
-  background: var(--yellow);
+  background: var(--accent-tint);
 }
 
 /* Swap button rotation */
@@ -370,7 +368,7 @@ a.btn-primary {
   position: relative;
   gap: 2px;
   background: var(--paper);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   padding: 3px;
@@ -383,7 +381,7 @@ a.btn-primary {
   padding: var(--sp-2) var(--sp-6);
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
   background: transparent;
@@ -396,15 +394,15 @@ a.btn-primary {
 }
 
 .tab-btn:hover {
-  background: var(--yellow-tint);
+  background: var(--fill-hover);
 }
 
 /* Active tab paints its own box (no sliding indicator), same as
    the checked segmented option and the active nav pill. */
 .tab-btn.active,
 .tab-btn.active:hover {
-  background: var(--ink);
-  color: var(--yellow);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .tab-indicator {
@@ -431,9 +429,9 @@ a.btn-primary {
   padding: var(--sp-1) var(--sp-3);
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 800;
-  color: #fff;
-  border: var(--border-width) solid var(--ink);
+  font-weight: 600;
+  color: var(--on-accent);
+  border: none;
   border-radius: var(--radius-sm);
   white-space: nowrap;
   letter-spacing: -0.01em;
@@ -453,22 +451,22 @@ a.btn-primary {
   padding: 2px var(--sp-3);
   font-family: var(--font-display);
   font-size: var(--text-xs);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-full);
   white-space: nowrap;
 }
 
 .badge-transfer {
-  background: var(--sage);
+  background: var(--fill);
   color: var(--ink);
 }
 
 .badge-ls-affected {
   /* Same colours as ls_ui.AFFECTED_CHIP (they used to arrive as an inline style). */
-  background: #fff4e0;
-  color: #b45309;
+  background: var(--warning-bg);
+  color: var(--warning-fg);
 }
 
 /* ============================================================
@@ -485,24 +483,24 @@ a.btn-primary {
 }
 
 /* --- Journey timeline visualisation --- */
-/* Charcoal departure strip: the same look as the landing mockup.
-   Times in paper (16.9:1), stop names and dashes in sage (10.4:1). */
+/* Departure strip: a quiet grey inset inside the white cell.
+   Times in label (15.5:1), stop names and dashes in tertiary. */
 .journey-viz {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-4);
-  background: var(--charcoal);
-  border: var(--border-width) solid var(--ink);
+  background: var(--ground);
+  border: none;
   border-radius: var(--radius-md);
   margin-top: var(--sp-4);
 }
 
-.journey-viz .journey-time { color: var(--paper); }
+.journey-viz .journey-time { color: var(--label); }
 .journey-viz .journey-stop-name,
 .journey-viz .journey-duration,
-.journey-viz .time-relative { color: var(--sage); }
-.journey-viz .time-relative--soon { color: var(--yellow); }
+.journey-viz .time-relative { color: var(--text-tertiary); }
+.journey-viz .time-relative--soon { color: var(--accent-text); }
 
 .journey-endpoint {
   flex-shrink: 0;
@@ -510,7 +508,7 @@ a.btn-primary {
 }
 
 .journey-time {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xl);
   font-weight: 700;
@@ -541,17 +539,17 @@ a.btn-primary {
   flex-shrink: 0;
 }
 
-.journey-dot--origin      { background: #34D399; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25); }
-.journey-dot--transfer    { background: var(--yellow); box-shadow: 0 0 0 3px rgba(255, 225, 124, 0.25); }
-.journey-dot--destination { background: #F87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25); }
+.journey-dot--origin      { background: var(--success); box-shadow: 0 0 0 3px rgba(36, 138, 61, 0.18); }
+.journey-dot--transfer    { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-focus); }
+.journey-dot--destination { background: var(--danger); box-shadow: 0 0 0 3px rgba(215, 0, 21, 0.15); }
 
 .journey-line {
   flex: 1;
   height: 2px;
   background: repeating-linear-gradient(
     to right,
-    var(--sage) 0,
-    var(--sage) 6px,
+    var(--separator) 0,
+    var(--separator) 6px,
     transparent 6px,
     transparent 12px
   );
@@ -566,7 +564,7 @@ a.btn-primary {
 .journey-duration {
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -597,10 +595,10 @@ a.btn-primary {
 /* ============================================================
    ALERTS
    ============================================================ */
-/* Alerts: bordered panels in brand fills, always ink-family text */
+/* Alerts: soft tinted cells, always dark text on a light fill */
 .alert {
   padding: var(--sp-4) var(--sp-6);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   margin-bottom: var(--sp-6);
@@ -612,14 +610,14 @@ a.btn-primary {
 .alert strong {
   display: block;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--text-md);
   letter-spacing: -0.02em;
   margin-bottom: var(--sp-1);
 }
 
-.alert-info    { background: var(--sage); }
-.alert-warning { background: var(--yellow); }
+.alert-info    { background: var(--fill); }
+.alert-warning { background: var(--warning-bg); color: var(--warning-fg); }
 .alert-danger  { background: var(--ls-crit-bg); color: var(--ls-crit-fg); }
 
 /* ============================================================
@@ -639,7 +637,7 @@ a.btn-primary {
 .results-arrow {
   color: var(--ink);
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .results-meta {
@@ -666,7 +664,7 @@ a.btn-primary {
 .empty-state-title {
   font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 800;
+  font-weight: 600;
   margin-bottom: var(--sp-2);
   color: var(--text-primary);
 }
@@ -685,7 +683,7 @@ a.btn-primary {
   background: linear-gradient(
     90deg,
     var(--paper-2) 25%,
-    var(--yellow-tint) 50%,
+    var(--fill-hover) 50%,
     var(--paper-2) 75%
   );
   background-size: 200% 100%;
@@ -835,20 +833,20 @@ a.btn-primary {
 
 .stop-dot--origin {
   background: var(--success);
-  border: var(--border-width) solid var(--ink);
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 3px rgba(36, 138, 61, 0.18);
 }
 
 .stop-dot--destination {
   background: var(--danger);
-  border: var(--border-width) solid var(--ink);
-  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.2);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 3px rgba(215, 0, 21, 0.15);
 }
 
 .stop-dot--transfer {
-  background: var(--yellow);
-  border: var(--border-width) solid var(--ink);
-  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.2);
+  background: var(--accent);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 3px var(--accent-focus);
 }
 
 .stop-dot--intermediate {
@@ -872,7 +870,7 @@ a.btn-primary {
 
 /* Time label (origin / destination / transfer) */
 .stop-time {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   font-weight: 600;
@@ -901,7 +899,7 @@ a.btn-primary {
 .recent-label {
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
   letter-spacing: -0.01em;
   margin-right: var(--sp-1);
@@ -915,7 +913,7 @@ a.btn-primary {
   font-size: var(--text-sm);
   color: var(--ink);
   background: var(--paper);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-full);
   box-shadow: var(--shadow-sm);
   text-decoration: none;
@@ -926,7 +924,7 @@ a.btn-primary {
 }
 
 .recent-chip:hover {
-  background: var(--yellow);
+  background: var(--accent-tint);
   color: var(--ink);
   text-decoration: none;
 }
@@ -951,7 +949,7 @@ a.btn-primary {
 
 .recent-chip-close:hover {
   color: var(--danger);
-  background: rgba(248, 113, 113, 0.15);
+  background: rgba(215, 0, 21, 0.1);
 }
 
 /* ============================================================
@@ -969,7 +967,7 @@ a.btn-primary {
 .time-relative--soon {
   color: var(--ink);
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* ============================================================
@@ -985,7 +983,7 @@ a.btn-primary {
   font-size: var(--text-lg);
   color: var(--ink);
   background: var(--paper);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
   text-decoration: none;
@@ -998,7 +996,7 @@ a.btn-primary {
 
 .btn-reverse:hover {
   color: var(--ink);
-  background: var(--yellow);
+  background: var(--accent-tint);
   text-decoration: none;
 }
 
@@ -1042,7 +1040,7 @@ a.btn-primary {
 .trust-strip {
   margin: var(--sp-4) 0 var(--sp-6);
   padding: var(--sp-3) var(--sp-4);
-  border-left: 4px solid var(--ink);
+  border-left: 4px solid var(--border);
   background: var(--paper-2);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   color: var(--text-secondary); /* muted caption, never competes with times */
@@ -1083,8 +1081,8 @@ a.btn-primary {
 
 /* Honest wake banner — never a blank first paint */
 .wake-banner {
-  background: var(--yellow);
-  border-bottom: var(--border-width) solid var(--ink);
+  background: var(--accent-tint);
+  border-bottom: var(--border-width) solid var(--border);
   color: var(--ink);
   font-size: var(--text-sm);
   text-align: center;
@@ -1102,7 +1100,7 @@ a.btn-primary {
 
 .footer-sources {
   margin: 0 0 var(--sp-2);
-  color: var(--sage);
+  color: var(--text-tertiary);
   font-size: var(--text-xs);
 }
 
@@ -1128,13 +1126,13 @@ a.btn-primary {
   font-size: var(--text-sm);
   min-height: 40px;
   padding: var(--sp-2) var(--sp-4);
-  /* primary action: ink with yellow, same as Search Journeys */
-  background: var(--ink);
-  color: var(--yellow);
+  /* primary action: accent fill with white text, same as Search Journeys */
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .btn-trip-preview:hover {
-  background: var(--ink);
-  color: var(--yellow);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Header fit at 390px — keep source meaning, short form ("Stage 0 · default") */
@@ -1195,7 +1193,7 @@ a.btn-primary {
 .journey-card-hint {
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
 }
 .journey-card:hover .journey-card-hint {
@@ -1204,8 +1202,8 @@ a.btn-primary {
 }
 /* The whole card is a link: it lifts on hover like the landing cards */
 .journey-card:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--ink);
+  transform: none;
+  box-shadow: var(--shadow-lg);
 }
 
 /* Journey schematic page — Design dot sizes */
@@ -1239,7 +1237,7 @@ a.btn-primary {
   height: 10px;
   margin: 0 2px;
   background: var(--route-color, var(--text-tertiary));
-  border: 2px solid var(--ink);
+  border: 2px solid var(--border);
   box-sizing: border-box;
 }
 .stop-name--page {
@@ -1348,7 +1346,7 @@ a.btn-primary {
   gap: 2px;
   padding: 3px;
   background: var(--paper);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 }
@@ -1358,7 +1356,7 @@ a.btn-primary {
   padding: var(--sp-2) var(--sp-4);
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
   border-radius: var(--radius-sm);
@@ -1366,14 +1364,14 @@ a.btn-primary {
 }
 
 .tab:hover {
-  background: var(--yellow-tint);
+  background: var(--fill-hover);
   text-decoration: none;
 }
 
 .tab.active,
 .tab.active:hover {
-  background: var(--ink);
-  color: var(--yellow);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .stop-page > .form-group {
@@ -1394,36 +1392,36 @@ a.btn-primary {
   min-width: 0;
 }
 
-/* Next departure: charcoal strip, same as the journey card times */
+/* Next departure: grey inset strip, same as the journey card times */
 .metric-card {
   display: grid;
   gap: 2px;
   padding: var(--sp-4);
   margin-bottom: var(--sp-4);
-  background: var(--charcoal);
-  border: var(--border-width) solid var(--ink);
+  background: var(--ground);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
 }
 
 .metric-label {
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--text-sm);
-  color: var(--yellow);
+  color: var(--accent-text);
 }
 
 .metric-value {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: var(--text-2xl);
   line-height: 1.1;
-  color: var(--paper);
+  color: var(--label);
 }
 
 .metric-subtitle {
   font-size: var(--text-sm);
-  color: var(--sage);
+  color: var(--text-tertiary);
 }
 
 .departure-list {
@@ -1435,13 +1433,13 @@ a.btn-primary {
 
 .departure-item {
   padding: var(--sp-2) var(--sp-3);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--paper);
 }
 
 .departure-time {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -1452,7 +1450,7 @@ a.btn-primary {
 
 .empty-state-message {
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--text-lg);
   color: var(--ink);
   margin-bottom: var(--sp-2);
@@ -1465,11 +1463,11 @@ a.btn-primary {
   width: 100%;
   height: 75vh;
   min-height: 420px;
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-std);
   overflow: hidden;
-  background: var(--charcoal);
+  background: var(--ground);
 }
 
 .map-frame iframe {
@@ -1479,10 +1477,10 @@ a.btn-primary {
   border: none;
 }
 
-/* Back link sits inside the yellow hero band on the journey page */
+/* Back link sits above the large title on the journey page */
 .journey-back a {
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -1538,12 +1536,12 @@ a.btn-primary {
   min-height: 32px;
   padding: 2px var(--sp-3);
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--text-sm);
   letter-spacing: -0.01em;
   color: var(--ink);
   background: var(--paper);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-full);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
@@ -1552,9 +1550,9 @@ a.btn-primary {
 }
 
 .btn-locate:hover {
-  background: var(--yellow);
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 var(--ink);
+  background: var(--accent-tint);
+  transform: none;
+  box-shadow: none;
 }
 
 .btn-locate[hidden] { display: none; }
@@ -1582,7 +1580,7 @@ a.btn-primary {
 
 .locate-chips__label {
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--text-sm);
 }
 

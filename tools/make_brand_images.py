@@ -24,9 +24,14 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "fastapi_app" / "static"
 OUT = STATIC / "img"
 
-YELLOW = "#FFE17C"
-INK = "#000000"
-PAPER = "#FFFFFF"
+# Light minimal iOS skin (fastapi_app/static/css/tokens.css).
+ACCENT = "#0071E3"    # --accent: the app-icon square
+LABEL = "#1D1D1F"     # --label: text
+TERTIARY = "#6E6E73"  # --text-tertiary
+GROUND = "#F5F5F7"    # --ground: page background
+PAPER = "#FFFFFF"     # --paper: cards and the bolt
+TINT = "#E8F1FC"      # --accent-tint
+ACCENT_TEXT = "#0066CC"
 
 TAGLINE = "Cape Town bus, shuttle and train times"
 NETWORKS = "MyCiTi  ·  UCT Jammie Shuttle  ·  Metrorail"
@@ -45,28 +50,29 @@ def font(name: str, size: int) -> ImageFont.FreeTypeFont:
 
 
 def draw_mark(img: Image.Image, box: tuple[int, int, int], radius: int) -> None:
-    """Black rounded square with the yellow bolt, at (x, y, size)."""
+    """Blue rounded app-icon square with the white bolt, at (x, y, size)."""
     x, y, size = box
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([x, y, x + size - 1, y + size - 1], radius=radius, fill=INK)
-    scale = size / 24
-    d.polygon([(x + px * scale, y + py * scale) for px, py in BOLT], fill=YELLOW)
+    d.rounded_rectangle([x, y, x + size - 1, y + size - 1], radius=radius, fill=ACCENT)
+    inner = size * 0.64
+    off = (size - inner) / 2
+    scale = inner / 24
+    d.polygon([(x + off + px * scale, y + off + py * scale) for px, py in BOLT], fill=PAPER)
 
 
 def og_image() -> Image.Image:
-    """1200x630 link preview in the landing page's neo-brutalist style."""
+    """1200x630 link preview in the site's light, minimal iOS style."""
     w, h = 1200, 630
-    img = Image.new("RGB", (w, h), YELLOW)
+    img = Image.new("RGB", (w, h), GROUND)
     d = ImageDraw.Draw(img)
-    # Card with the hard offset shadow the site uses.
+    # One white grouped cell with a hairline, like the app's cards.
     card = (70, 70, w - 70, h - 70)
-    d.rectangle([card[0] + 14, card[1] + 14, card[2] + 14, card[3] + 14], fill=INK)
-    d.rectangle(card, fill=PAPER, outline=INK, width=6)
+    d.rounded_rectangle(card, radius=40, fill=PAPER, outline="#E5E5EA", width=2)
 
-    draw_mark(img, (130, 130, 132), radius=26)
-    d.text((290, 112), "Halte", font=font("CabinetGrotesk-Extrabold.woff2", 150), fill=INK)
-    d.text((134, 318), TAGLINE, font=font("CabinetGrotesk-Extrabold.woff2", 52), fill=INK)
-    d.text((134, 398), NETWORKS, font=font("Satoshi-Medium.woff2", 34), fill=INK)
+    draw_mark(img, (130, 130, 132), radius=30)
+    d.text((290, 112), "Halte", font=font("CabinetGrotesk-Extrabold.woff2", 150), fill=LABEL)
+    d.text((134, 318), TAGLINE, font=font("CabinetGrotesk-Extrabold.woff2", 52), fill=LABEL)
+    d.text((134, 398), NETWORKS, font=font("Satoshi-Medium.woff2", 34), fill=TERTIARY)
 
     # Domain chip, bottom left.
     chip_font = font("Satoshi-Medium.woff2", 32)
@@ -74,20 +80,20 @@ def og_image() -> Image.Image:
     cx, cy = 134, 476
     d.rounded_rectangle(
         [cx, cy, cx + (right - left) + 48, cy + (bottom - top) + 30],
-        radius=40, fill=YELLOW, outline=INK, width=4,
+        radius=40, fill=TINT,
     )
-    d.text((cx + 24 - left, cy + 15 - top), DOMAIN, font=chip_font, fill=INK)
+    d.text((cx + 24 - left, cy + 15 - top), DOMAIN, font=chip_font, fill=ACCENT_TEXT)
     return img
 
 
 def icon(size: int, padding: float) -> Image.Image:
-    """Square app icon: full-bleed black with the bolt (padding = safe zone)."""
-    img = Image.new("RGB", (size, size), INK)
+    """Square app icon: full-bleed blue with the white bolt (padding = safe zone)."""
+    img = Image.new("RGB", (size, size), ACCENT)
     inner = round(size * (1 - 2 * padding))
     offset = (size - inner) // 2
     d = ImageDraw.Draw(img)
     scale = inner / 24
-    d.polygon([(offset + px * scale, offset + py * scale) for px, py in BOLT], fill=YELLOW)
+    d.polygon([(offset + px * scale, offset + py * scale) for px, py in BOLT], fill=PAPER)
     return img
 
 

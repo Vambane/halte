@@ -40,7 +40,7 @@ It's built from the published timetables, so it's a **planning aid, not live GPS
 
 ### The look
 
-Neo-Brutalist and proud of it: butter yellow `#FFE17C`, black ink, charcoal and sage, 2px borders and chunky offset shadows that buttons press into. Headings are Cabinet Grotesk, body text is Satoshi, both self-hosted (see [`FONTSHARE_LICENCE.md`](FONTSHARE_LICENCE.md)). The whole product, landing page and app alike, shares one token file: [`fastapi_app/static/css/tokens.css`](fastapi_app/static/css/tokens.css). Every text and fill pair passes WCAG AA, and a test checks it.
+Light, minimal and at home on an iPhone: white cells on a soft grey ground, hairline separators, soft shadows and a single blue accent (`#0071E3`) for the thing to tap. Text uses the platform's own font (San Francisco on Apple devices), so no web fonts are downloaded. The whole product, landing page and app alike, shares one token file: [`fastapi_app/static/css/tokens.css`](fastapi_app/static/css/tokens.css). Every text and fill pair passes WCAG AA, and a test checks it.
 
 The nitty-gritty (mobile layout rules, map marker sizes, caching, screen-reader details) lives in [`DESIGN_NOTES.md`](DESIGN_NOTES.md).
 
