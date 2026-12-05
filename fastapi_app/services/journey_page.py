@@ -16,6 +16,7 @@ import duckdb
 from fastapi_app.config import OPERATOR_FILTERS
 from fastapi_app.services.trip_preview import preview_ok_for_card
 from journey_map import leg_stop_sequence
+from regions import DEFAULT_REGION, REGIONS
 from system_map import get_route_colors
 
 logger = logging.getLogger(__name__)
@@ -125,12 +126,18 @@ def decode_legs(token: str) -> list[dict[str, str]]:
     return legs
 
 
-def search_back_href(
+def _region_param(region: Optional[str]) -> dict[str, str]:
+    """``{"region": slug}`` for a non-default region, else nothing (old URLs stay)."""
+    return {"region": region} if region in REGIONS and region != DEFAULT_REGION else {}
+
+
+def search_back_href(  # pylint: disable=too-many-arguments
     *,
     from_stop: str,
     to_stop: str,
     day_type: str,
     operator: str = "both",
+    region: Optional[str] = None,
 ) -> str:
     """Relative search URL only — never an open redirect."""
     op = operator if operator in OPERATOR_FILTERS else "both"
@@ -139,6 +146,7 @@ def search_back_href(
         "to_stop": to_stop,
         "day_type": day_type,
         "operator": op,
+        **_region_param(region),
     })
 
 
@@ -152,6 +160,7 @@ def journey_href_direct(  # pylint: disable=too-many-arguments
     dep: str,
     arr: str,
     operator: str = "both",
+    region: Optional[str] = None,
 ) -> str:
     """Link from a direct search result to its schematic page.
 
@@ -167,16 +176,18 @@ def journey_href_direct(  # pylint: disable=too-many-arguments
         "dep": dep,
         "arr": arr,
         "operator": operator if operator in OPERATOR_FILTERS else "both",
+        **_region_param(region),
     })
 
 
-def journey_href_transfer(
+def journey_href_transfer(  # pylint: disable=too-many-arguments
     *,
     from_stop: str,
     to_stop: str,
     day_type: str,
     legs: list[dict[str, Any]],
     operator: str = "both",
+    region: Optional[str] = None,
 ) -> str:
     """Link from a transfer search result to its schematic page (legs encoded)."""
     return "/journey?" + urlencode({
@@ -185,6 +196,7 @@ def journey_href_transfer(
         "day_type": day_type,
         "legs": encode_legs(legs),
         "operator": operator if operator in OPERATOR_FILTERS else "both",
+        **_region_param(region),
     })
 
 
@@ -214,6 +226,7 @@ def build_journey_view(  # pylint: disable=too-many-arguments
     arr: Optional[str] = None,
     legs_token: Optional[str] = None,
     operator: str = "both",
+    region: Optional[str] = None,
 ) -> dict[str, Any]:
     """Validate params and rebuild stop lists for the schematic page."""
     from_stop = _clean_stop(from_stop, field="from_stop")
@@ -281,6 +294,7 @@ def build_journey_view(  # pylint: disable=too-many-arguments
             "preview_dep": first["dep"],
             "back_href": search_back_href(
                 from_stop=from_stop, to_stop=to_stop, day_type=day_type, operator=op,
+                region=region,
             ),
         }
 
@@ -349,5 +363,6 @@ def build_journey_view(  # pylint: disable=too-many-arguments
         "preview_dep": dep,
         "back_href": search_back_href(
             from_stop=from_stop, to_stop=to_stop, day_type=day_type, operator=op,
+                region=region,
         ),
     }

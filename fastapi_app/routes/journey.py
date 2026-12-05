@@ -35,6 +35,7 @@ def journey_page(
     arr: Optional[str] = Query(None),
     legs: Optional[str] = Query(None),
     operator: Optional[str] = Query("both"),
+    region: Optional[str] = Query(None),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """Full stop schematic for one itinerary — no Leaflet in v1."""
@@ -55,6 +56,7 @@ def journey_page(
             arr=arr,
             legs_token=legs,
             operator=operator or "both",
+            region=region,
         )
     except JourneyParamError as exc:
         msg = str(exc)

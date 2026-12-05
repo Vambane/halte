@@ -37,6 +37,7 @@ It's built from the published timetables, so it's a **planning aid, not live GPS
 | 🎓 **UCT shuttles** | The Jammie timetables live alongside MyCiTi, each route with its own validity dates. Expired ones are hidden and named in a banner, not silently shown. |
 | 🚆 **Metrorail** | All five Western Cape lines, train by train, with rail-to-rail changes (Southern to Northern via Salt River, say). Sunday and old Saturday sheets are called out, not hidden. See [`METRORAIL_INTEGRATION.md`](METRORAIL_INTEGRATION.md). |
 | 🔀 **Network toggle** | All / MyCiTi / UCT / Metrorail on every search. |
+| 🗺️ **Gauteng (in progress)** | Groundwork for Rea Vaya and A Re Yeng: a Cape Town / Gauteng switch, with every search kept inside one region. Off until the timetables are loaded and checked. See [`GAUTENG_INTEGRATION.md`](GAUTENG_INTEGRATION.md). |
 
 ### The look
 

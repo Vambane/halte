@@ -53,15 +53,15 @@
     <div class="form-group">
         <span class="form-label">Service type</span>
         <div class="tabs" role="group" aria-label="Service type">
-            <a href="/stop/{{ stop_name }}?day_type=weekday&operator={{ operator }}"
+            <a href="/stop/{{ stop_name }}?day_type=weekday&operator={{ operator }}{{ region_query }}"
                class="tab {% if day_type == 'weekday' %}active{% endif %}"{% if day_type == 'weekday' %} aria-current="page"{% endif %}>
                 Weekday
             </a>
-            <a href="/stop/{{ stop_name }}?day_type=saturday&operator={{ operator }}"
+            <a href="/stop/{{ stop_name }}?day_type=saturday&operator={{ operator }}{{ region_query }}"
                class="tab {% if day_type == 'saturday' %}active{% endif %}"{% if day_type == 'saturday' %} aria-current="page"{% endif %}>
                 Saturday
             </a>
-            <a href="/stop/{{ stop_name }}?day_type=sunday&operator={{ operator }}"
+            <a href="/stop/{{ stop_name }}?day_type=sunday&operator={{ operator }}{{ region_query }}"
                class="tab {% if day_type == 'sunday' %}active{% endif %}"{% if day_type == 'sunday' %} aria-current="page"{% endif %}>
                 Sunday
             </a>

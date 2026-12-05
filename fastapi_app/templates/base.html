@@ -60,6 +60,17 @@
         </a>
       </nav>
 
+      {# Region switch: only rendered while gauteng_enabled is on (services/region.py) #}
+      {% if region_options %}
+      <nav class="region-switch" aria-label="Region">
+        {% for slug, label in region_options %}
+        <a href="/search?region={{ slug }}"
+           class="region-switch__opt{% if region == slug %} is-active{% endif %}"
+           {% if region == slug %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+
       {% if ls_stage is defined and ls_stage %}
       {% set ls_full %}Stage {{ ls_stage.level }} ({{ ls_stage.source }}){% endset %}
       <span class="ls-badge {% if ls_stage.level == 0 %}ls-badge--ok{% elif ls_stage.level <= 2 %}ls-badge--warn{% else %}ls-badge--crit{% endif %}"

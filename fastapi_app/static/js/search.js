@@ -143,7 +143,10 @@
   operatorRadios.forEach(function (radio) {
     radio.addEventListener('change', function () {
       var op = radio.value;
-      fetch('/api/stops?operator=' + encodeURIComponent(op))
+      var regionInput = document.querySelector('input[name="region"]');
+      var region = regionInput ? regionInput.value : 'cape-town';
+      fetch('/api/stops?operator=' + encodeURIComponent(op) +
+            '&region=' + encodeURIComponent(region))
         .then(function (res) { return res.json(); })
         .then(function (data) {
           var stops = data.stops || [];

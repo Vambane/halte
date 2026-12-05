@@ -108,7 +108,9 @@
 
   function loadStops(op) {
     if (cache[op]) return Promise.resolve(cache[op]);
-    return fetch('/api/stops/locations?operator=' + encodeURIComponent(op))
+    var region = btn.getAttribute('data-region') || 'cape-town';
+    return fetch('/api/stops/locations?operator=' + encodeURIComponent(op) +
+                 '&region=' + encodeURIComponent(region))
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();

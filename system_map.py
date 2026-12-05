@@ -30,6 +30,8 @@ from typing import Optional
 import duckdb
 import streamlit.components.v1 as components
 
+from regions import ALL_OPERATORS, EVERY_NETWORK, operator_clause
+
 DATA_DIR = Path(__file__).parent / "data"
 CCT_STOPS_GEOJSON = DATA_DIR / "cct_stops.geojson"
 CCT_ROUTES_GEOJSON = DATA_DIR / "cct_routes.geojson"
@@ -71,10 +73,23 @@ RAIL_COLORS = {
 }
 RAIL_FALLBACK = "#5B2C83"
 
+# Gauteng palettes. Each operator counts its own slots, so loading Gauteng
+# never shifts a Cape Town route's colour. All pass WCAG AA under white text
+# (4.9:1 or better). Rea Vaya: warm reds and browns; A Re Yeng: the purple
+# and green of its stations.
+GAUTENG_COLORS = {
+    "RV-": ["#B3261E", "#9F1239", "#C2410C", "#7C2D12", "#A16207", "#BE185D"],
+    "ARY-": ["#6D28D9", "#0F766E", "#3F6212", "#115E59", "#047857", "#1E3A8A"],
+}
 
-def _route_color(route_id: str, trunk_i: int, direct_i: int,
-                 area_i: int, uct_i: int = 0) -> str:
+
+def _route_color(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        route_id: str, trunk_i: int, direct_i: int,
+                 area_i: int, uct_i: int = 0, gauteng_i: int = 0) -> str:
     """Pick a color from the palette matching the route's category."""
+    for prefix, palette in GAUTENG_COLORS.items():
+        if route_id.startswith(prefix):
+            return palette[gauteng_i % len(palette)]
     if route_id.startswith("MR-"):
         return RAIL_COLORS.get(route_id, RAIL_FALLBACK)
     if route_id.startswith("UCT"):
@@ -86,33 +101,22 @@ def _route_color(route_id: str, trunk_i: int, direct_i: int,
     return AREA_COLORS[area_i % len(AREA_COLORS)]
 
 
-def get_route_colors(
-    con: duckdb.DuckDBPyConnection,
-    operator: str = "both",
-) -> dict[str, str]:
-    """Return {route_id: hex_color} for all routes, without building the full graph.
+def _assign_colors(route_ids) -> dict[str, str]:
+    """Colour each route id, in sorted order, by category like the legend.
 
-    Assigns colours in the same sorted order as build_network() so the two
-    always agree.
-
-    Args:
-        operator: 'myciti', 'uct', 'metrorail', or 'both' (no operator filter).
+    Each category (and each Gauteng operator) counts its own palette slots.
     """
-    op_filter = ""
-    params: list = []
-    if operator != "both":
-        op_filter = "WHERE operator = ?"
-        params.append(operator)
-
-    rows = con.execute(
-        f"SELECT DISTINCT route_id FROM routes {op_filter} ORDER BY route_id",
-        params,
-    ).fetchall()
     colors: dict[str, str] = {}
     trunk_i = direct_i = area_i = uct_i = 0
-    for (route_id,) in rows:
-        colors[route_id] = _route_color(route_id, trunk_i, direct_i, area_i, uct_i)
-        if route_id.startswith("MR-"):
+    gauteng_i = {prefix: 0 for prefix in GAUTENG_COLORS}
+    for route_id in sorted(route_ids):
+        prefix = next((p for p in GAUTENG_COLORS if route_id.startswith(p)), None)
+        colors[route_id] = _route_color(
+            route_id, trunk_i, direct_i, area_i, uct_i,
+            gauteng_i.get(prefix, 0) if prefix else 0)
+        if prefix:
+            gauteng_i[prefix] += 1
+        elif route_id.startswith("MR-"):
             pass  # fixed per-line colours, no palette slot used
         elif route_id.startswith("UCT"):
             uct_i += 1
@@ -123,6 +127,34 @@ def get_route_colors(
         else:
             area_i += 1
     return colors
+
+
+def get_route_colors(
+    con: duckdb.DuckDBPyConnection,
+    operator: str = "both",
+    region: str | None = None,
+) -> dict[str, str]:
+    """Return {route_id: hex_color} for all routes, without building the full graph.
+
+    Assigns colours in the same sorted order as build_network() so the two
+    always agree.
+
+    Args:
+        operator: one operator tag, or 'both' for every network in the region.
+        region: region slug (regions.py).
+    """
+    if operator == EVERY_NETWORK and region is None:
+        # No filter asked for: colour every route (ids are unique across
+        # operators, and per-category counters keep each region stable).
+        op_filter, params = operator_clause(ALL_OPERATORS, keyword="WHERE")
+    else:
+        op_filter, params = operator_clause(operator, region, keyword="WHERE")
+
+    rows = con.execute(
+        f"SELECT DISTINCT route_id FROM routes {op_filter} ORDER BY route_id",
+        params,
+    ).fetchall()
+    return _assign_colors(route_id for (route_id,) in rows)
 
 
 def _route_category(route_id: str) -> str:
@@ -316,6 +348,7 @@ def _build_links(
 def build_network(
     con: duckdb.DuckDBPyConnection,
     operator: str = "both",
+    region: str | None = None,
 ) -> dict:
     """
     Build the system-map graph from the departures table.
@@ -325,7 +358,8 @@ def build_network(
     sequence, so MIN(departure_time) reproduces the printed stop order.
 
     Args:
-        operator: 'myciti', 'uct', 'metrorail', or 'both' (no operator filter).
+        operator: one operator tag, or 'both' for every network in the region.
+        region: region slug (regions.py).
 
     Returns:
         {"nodes": [...], "links": [...], "routes": [...]} ready to embed
@@ -334,11 +368,7 @@ def build_network(
     # Earliest weekday departure per stop, per route direction; weekday has
     # the fullest service so every stop on the line appears.
     # Optional operator filter narrows to one network.
-    op_filter = ""
-    params: list = []
-    if operator != "both":
-        op_filter = "AND operator = ?"
-        params.append(operator)
+    op_filter, params = operator_clause(operator, region)
 
     ordered = con.execute(
         f"""
@@ -360,20 +390,7 @@ def build_network(
     )
 
     # --- assign colors per route, grouped by category like the legend ---
-    colors: dict[str, str] = {}
-    trunk_i = direct_i = area_i = uct_i = 0
-    for route_id in sorted(ordered["route_id"].unique()):
-        colors[route_id] = _route_color(route_id, trunk_i, direct_i, area_i, uct_i)
-        if route_id.startswith("MR-"):
-            pass  # fixed per-line colours, no palette slot used
-        elif route_id.startswith("UCT"):
-            uct_i += 1
-        elif route_id.startswith("T"):
-            trunk_i += 1
-        elif route_id.startswith("D"):
-            direct_i += 1
-        else:
-            area_i += 1
+    colors = _assign_colors(ordered["route_id"].unique())
 
     # --- geolocate stops via the city open-data layer ---
     all_stop_names = ordered["stop_name"].unique().tolist()

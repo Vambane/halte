@@ -21,6 +21,8 @@ timetable-based suggestions, not guaranteed connections.
 import duckdb
 import pandas as pd
 
+from regions import operator_clause
+
 
 def _to_minutes(hms: str) -> int:
     """'HH:MM:SS' → minutes since midnight (supports GTFS hours ≥ 24)."""
@@ -66,18 +68,22 @@ def _pair_times(from_times: list[str], to_times: list[str]) -> list[tuple[str, s
     return pairs
 
 
-def find_connections(
+def find_connections(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     con: duckdb.DuckDBPyConnection,
     from_stop: str,
     to_stop: str,
     day_type: str,
     operator: str = "both",
+    region: str | None = None,
 ) -> pd.DataFrame:
     """
     Return every direct service from `from_stop` to `to_stop` on `day_type`.
 
     Args:
-        operator: 'myciti', 'uct', 'metrorail', or 'both' (no operator filter).
+        operator: one operator tag, or 'both' for every network in the region.
+        region: region slug (regions.py); None means the operator's own region,
+            else Cape Town. Stops are joined by name, so a search never leaves
+            its region.
 
     Returns a DataFrame with [route_id, route_name, direction, dep, arr,
     duration_min, duration] sorted by departure time. Empty if no route
@@ -87,12 +93,8 @@ def find_connections(
     # order within a direction is recovered from the first trip of the day
     # (MIN departure), the same technique the system map uses.
     # Optional operator filter narrows departures to one network.
-    op_filter = ""
-    params: list = [day_type]
-    if operator != "both":
-        op_filter = "AND operator = ?"
-        params.append(operator)
-    params.extend([from_stop, to_stop])
+    op_filter, op_params = operator_clause(operator, region)
+    params: list = [day_type, *op_params, from_stop, to_stop]
 
     candidates = con.execute(
         f"""
@@ -176,6 +178,7 @@ _TRANSFER_COLUMNS = [
 def _load_lines(
     con: duckdb.DuckDBPyConnection, day_type: str,
     operator: str = "both",
+    region: str | None = None,
 ) -> dict[tuple[str, str], dict[str, tuple[str, list[str]]]]:
     """Group the day's departures into lines.
 
@@ -184,13 +187,11 @@ def _load_lines(
     of the day visits stops in order, as in the direct search).
 
     Args:
-        operator: 'myciti', 'uct', 'metrorail', or 'both' (no operator filter).
+        operator: one operator tag, or 'both' for every network in the region.
+        region: region slug (regions.py); lines never cross regions.
     """
-    op_filter = ""
-    params: list = [day_type]
-    if operator != "both":
-        op_filter = "AND operator = ?"
-        params.append(operator)
+    op_filter, op_params = operator_clause(operator, region)
+    params: list = [day_type, *op_params]
 
     df = con.execute(
         f"""
@@ -403,6 +404,7 @@ def find_transfer_connections(  # pylint: disable=too-many-arguments,too-many-po
     day_type: str,
     max_transfers: int = 2,
     operator: str = "both",
+    region: str | None = None,
 ) -> pd.DataFrame:
     """
     Return journeys from `from_stop` to `to_stop` requiring transfers.
@@ -412,14 +414,15 @@ def find_transfer_connections(  # pylint: disable=too-many-arguments,too-many-po
     needs at least MIN_TRANSFER_MIN minutes and at most MAX_WAIT_MIN.
 
     Args:
-        operator: 'myciti', 'uct', 'metrorail', or 'both' (no operator filter).
+        operator: one operator tag, or 'both' for every network in the region.
+        region: region slug (regions.py); transfers never cross regions.
 
     Returns a DataFrame with [dep, arr, duration_min, duration, transfers,
     route_ids, via, legs] sorted by departure, reduced to the Pareto set
     (no journey that both leaves earlier and arrives later than another).
     Empty if nothing is found within the bounds.
     """
-    lines = _load_lines(con, day_type, operator)
+    lines = _load_lines(con, day_type, operator, region)
     route_names = dict(
         con.execute("SELECT route_id, route_name FROM routes").fetchall()
     )

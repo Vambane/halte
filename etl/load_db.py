@@ -27,6 +27,8 @@ from pathlib import Path
 
 import duckdb
 
+from regions import check_route_id
+
 log = logging.getLogger(__name__)
 
 DB_PATH = Path(__file__).parent.parent / "data" / "myciti.duckdb"
@@ -42,7 +44,7 @@ CREATE TABLE IF NOT EXISTS routes (
     route_name        VARCHAR,
     route_description VARCHAR,
     detail_url        VARCHAR,
-    operator          VARCHAR DEFAULT 'myciti',  -- 'myciti' | 'uct' | 'metrorail'
+    operator          VARCHAR DEFAULT 'myciti',  -- regions.py: myciti, uct, metrorail, reavaya, areyeng
     scraped_at        TIMESTAMP
 );
 
@@ -55,7 +57,7 @@ CREATE TABLE IF NOT EXISTS stops (
     direction     VARCHAR,   -- 'outbound' | 'inbound'
     stop_lat      DOUBLE,
     stop_lon      DOUBLE,
-    operator      VARCHAR DEFAULT 'myciti',  -- 'myciti' | 'uct' | 'metrorail'
+    operator      VARCHAR DEFAULT 'myciti',  -- regions.py: myciti, uct, metrorail, reavaya, areyeng
     scraped_at    TIMESTAMP
 );
 
@@ -68,7 +70,7 @@ CREATE TABLE IF NOT EXISTS timetables (
     timetable_url VARCHAR,
     valid_from    DATE,      -- timetable validity start (NULL for MyCiTi)
     valid_until   DATE,      -- timetable validity end (NULL for MyCiTi)
-    operator      VARCHAR DEFAULT 'myciti',  -- 'myciti' | 'uct' | 'metrorail'
+    operator      VARCHAR DEFAULT 'myciti',  -- regions.py: myciti, uct, metrorail, reavaya, areyeng
     scraped_at    TIMESTAMP
 );
 
@@ -81,7 +83,9 @@ CREATE TABLE IF NOT EXISTS departures (
     day_type       VARCHAR NOT NULL,  -- 'weekday' | 'saturday' | 'sunday'
     departure_time VARCHAR NOT NULL,  -- HH:MM:SS
     trip_id        VARCHAR,           -- train number (Metrorail); NULL for buses
-    operator       VARCHAR DEFAULT 'myciti',  -- 'myciti' | 'uct' | 'metrorail'
+    is_frequency   BOOLEAN DEFAULT FALSE,  -- expanded from a published frequency
+    headway_min    INTEGER,           -- the published frequency, minutes
+    operator       VARCHAR DEFAULT 'myciti',  -- regions.py: myciti, uct, metrorail, reavaya, areyeng
     scraped_at     TIMESTAMP
 );
 
@@ -96,7 +100,7 @@ CREATE TABLE IF NOT EXISTS scrape_log (
     routes_loaded INTEGER,
     stops_loaded  INTEGER,
     departures_loaded INTEGER,
-    operator      VARCHAR DEFAULT 'myciti',  -- 'myciti' | 'uct' | 'metrorail'
+    operator      VARCHAR DEFAULT 'myciti',  -- regions.py: myciti, uct, metrorail, reavaya, areyeng
     status        VARCHAR,
     notes         VARCHAR
 );
@@ -116,6 +120,10 @@ MIGRATIONS = [
     "ALTER TABLE timetables ADD COLUMN IF NOT EXISTS valid_until DATE",
     "ALTER TABLE scrape_log ADD COLUMN IF NOT EXISTS operator VARCHAR DEFAULT 'myciti'",
     "ALTER TABLE departures ADD COLUMN IF NOT EXISTS trip_id VARCHAR",
+    # Frequency services (Gauteng BRT trunks): rows expanded from "every N
+    # minutes" so legs still pair; the UI must show the frequency, not minutes.
+    "ALTER TABLE departures ADD COLUMN IF NOT EXISTS is_frequency BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE departures ADD COLUMN IF NOT EXISTS headway_min INTEGER",
 ]
 
 # ---------------------------------------------------------------------------
@@ -192,7 +200,7 @@ def load(
     Args:
         data:     Dict with keys {routes, stops, timetables, departures}.
         db_path:  Path to the DuckDB file (created if it doesn't exist).
-        operator: Operator tag — 'myciti', 'uct' or 'metrorail'.
+        operator: Operator tag (regions.ALL_OPERATORS).
     """
     db_path.parent.mkdir(parents=True, exist_ok=True)
     log.info(f"Opening DuckDB at {db_path}")
@@ -212,6 +220,15 @@ def load(
         for collection in data.values():
             for row in collection:
                 row.setdefault("operator", operator)
+        for row in data["departures"]:
+            row.setdefault("is_frequency", False)
+            row.setdefault("headway_min", None)
+
+        # Refuse ids that could collide with another network's (route_id is
+        # the join key across tables). Checked before anything is deleted.
+        for collection in ("routes", "departures"):
+            for row in data[collection]:
+                check_route_id(row["operator"], row["route_id"])
 
         # Full-refresh for this operator only — other operators survive.
         _truncate_tables(con, operator=operator)
@@ -253,7 +270,8 @@ def load(
         departures_loaded = _insert_rows(
             con, "departures", data["departures"],
             ["id", "route_id", "stop_name", "direction",
-             "day_type", "departure_time", "trip_id", "operator", "scraped_at"],
+             "day_type", "departure_time", "trip_id", "is_frequency",
+             "headway_min", "operator", "scraped_at"],
         )
 
         # --- audit log ---
