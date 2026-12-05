@@ -18,6 +18,7 @@ from functools import lru_cache
 import duckdb
 
 from system_map import _load_stop_coords, _match_coords, _station_coords
+from regions import operator_clause, resolve_operators
 
 
 @lru_cache(maxsize=1)
@@ -36,21 +37,24 @@ def _locate(names: tuple[str, ...]) -> tuple[tuple[str, float, float], ...]:
     )
 
 
-def stop_locations(conn: duckdb.DuckDBPyConnection, operator: str = "both") -> dict:
+def stop_locations(conn: duckdb.DuckDBPyConnection, operator: str = "both",
+                   region: str | None = None) -> dict:
     """Stops riders can pick in search, with coordinates where known.
 
     Returns {"stops": [{"name", "lat", "lon"}], "unmapped": n} where
-    *unmapped* counts searchable stops (for this network filter) that have
-    no position, so the page can say when "nearest" may be incomplete.
+    *unmapped* counts searchable stops (for this network filter and region)
+    that have no position, so the page can say when "nearest" may be
+    incomplete. Gauteng stops have no coordinates yet, so they all count as
+    unmapped until the OpenStreetMap positions are loaded.
     """
-    def names(op: str | None) -> set[str]:
-        sql = "SELECT DISTINCT stop_name FROM stops"
-        rows = (conn.execute(sql + " WHERE operator = ?", [op]) if op
-                else conn.execute(sql)).fetchall()
-        return {row[0] for row in rows}
+    def names(ops) -> set[str]:
+        where, params = operator_clause(ops, keyword="WHERE")
+        rows = conn.execute(f"SELECT DISTINCT stop_name FROM stops {where}", params)
+        return {row[0] for row in rows.fetchall()}
 
-    myciti = tuple(sorted(names("myciti")))
-    searchable = names(None if operator == "both" else operator)
+    scope = resolve_operators(operator, region)
+    myciti = tuple(sorted(names(("myciti",))))
+    searchable = names(scope)
 
     # Positions are MyCiTi stop positions plus Metrorail stations (which
     # carry their own coordinates and match by exact name only). A UCT stop
@@ -58,13 +62,13 @@ def stop_locations(conn: duckdb.DuckDBPyConnection, operator: str = "both") -> d
     # ("Sandown"), so the UCT-only filter gets none until UCT stops have
     # coordinates of their own.
     located: list[dict] = []
-    if operator in ("both", "myciti"):
+    if "myciti" in scope and operator in ("both", "myciti"):
         located += [
             {"name": name, "lat": lat, "lon": lon}
             for name, lat, lon in _locate(myciti)
             if name in searchable
         ]
-    if operator in ("both", "metrorail"):
+    if "metrorail" in scope and operator in ("both", "metrorail"):
         located += [
             {"name": name, "lat": round(lat, 6), "lon": round(lon, 6)}
             for name, (lat, lon) in sorted(_station_coords().items())

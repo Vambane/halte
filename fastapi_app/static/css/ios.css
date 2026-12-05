@@ -250,6 +250,44 @@ a.btn-primary {
 }
 
 /* ------------------------------------------------------------
+   Region switch (header): Cape Town | Gauteng
+   A segmented control made of links, since picking a region loads
+   that region's search page. Shown only while Gauteng is enabled.
+   ------------------------------------------------------------ */
+.region-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: var(--ios-radius-ctl);
+  background: var(--ios-track);
+}
+
+.region-switch__opt {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--ios-radius-seg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.region-switch__opt:hover {
+  text-decoration: none;
+  background: var(--fill-hover);
+}
+
+.region-switch__opt.is-active,
+.region-switch__opt.is-active:hover {
+  background: var(--ios-thumb);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--ios-thumb-shadow);
+}
+
+/* ------------------------------------------------------------
    Phone tab bar (components/tabbar.html)
    Hidden from 768px up, where the header nav pills take over.
    On phones the header pills hide and the tab bar is fixed to

@@ -13,15 +13,20 @@ from journey import MAX_WAIT_MIN, MIN_TRANSFER_MIN, find_transfer_connections
 
 
 def _make_db(departures: list[tuple[str, str, str, str]]) -> duckdb.DuckDBPyConnection:
-    """In-memory DB from (route_id, direction, stop_name, departure_time) rows."""
+    """In-memory DB from (route_id, direction, stop_name, departure_time) rows.
+
+    Rows are MyCiTi (Cape Town), the default region: like the real schema,
+    every departure carries an operator and every query filters on it.
+    """
     con = duckdb.connect()
     con.execute(
         "CREATE TABLE departures ("
         "route_id VARCHAR, direction VARCHAR, stop_name VARCHAR, "
-        "day_type VARCHAR, departure_time VARCHAR)"
+        "day_type VARCHAR, departure_time VARCHAR, operator VARCHAR DEFAULT 'myciti')"
     )
     con.executemany(
-        "INSERT INTO departures VALUES (?, ?, ?, 'weekday', ?)", departures
+        "INSERT INTO departures (route_id, direction, stop_name, day_type, departure_time) "
+        "VALUES (?, ?, ?, 'weekday', ?)", departures
     )
     con.execute("CREATE TABLE routes (route_id VARCHAR, route_name VARCHAR)")
     routes = {r for r, _, _, _ in departures}

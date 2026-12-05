@@ -17,6 +17,9 @@ from fastapi_app.dependencies import get_connection
 from fastapi_app.services.journey_page import journey_href_direct, journey_href_transfer
 from fastapi_app.services.ls_service import get_effective_stage, stage_display_info
 from fastapi_app.services.metrorail_notes import metrorail_notice, serves_rail
+from fastapi_app.services.region import (
+    region_context, remember_region, request_region, scoped_operators,
+)
 from fastapi_app.services.service_day import (
     DAY_LABELS,
     day_type_for,
@@ -27,6 +30,7 @@ from fastapi_app.services.service_day import (
 )
 from fastapi_app.services.trip_preview import cached_leg_stop_sequence, preview_ok_for_card
 from fastapi_app.services.trip_window import (
+
     ARRIVE,
     DEPART,
     NOW,
@@ -38,6 +42,7 @@ from fastapi_app.services.trust import trust_context
 from fastapi_app.services.uct_validity import drop_expired, serves_uct, uct_expiry_state
 # Import core business logic
 from journey import _to_minutes, clock_time, find_connections, find_transfer_connections
+from regions import operator_clause
 from system_map import get_route_colors
 
 logger = logging.getLogger(__name__)
@@ -69,7 +74,7 @@ def _without_expired_direct(df, expired_uct: set[str]):
 
 
 def _with_overnight_carryover(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    df, conn, from_stop: str, to_stop: str, operator: str, expired_uct: set[str], now
+    df, conn, from_stop: str, to_stop: str, operator, expired_uct: set[str], now
 ):
     """Add yesterday's still-running overnight trips to today's direct services.
 
@@ -125,7 +130,8 @@ def search_page(
     to_stop: Optional[str] = None,
     day_type: Optional[str] = None,
     search_date: Optional[str] = None,  # Format: YYYY-MM-DD
-    operator: Optional[str] = None,     # 'both' | 'myciti' | 'uct' | 'metrorail'
+    operator: Optional[str] = None,     # 'both' or one operator (regions.py)
+    region: Optional[str] = None,       # 'cape-town' | 'gauteng' (services/region.py)
     when: Optional[str] = None,         # 'now' | 'depart' | 'arrive'
     at: Optional[str] = None,           # HH:MM, with when=depart|arrive
     conn: duckdb.DuckDBPyConnection = Depends(get_connection)
@@ -149,13 +155,23 @@ def search_page(
     stage, stage_source = get_effective_stage()
     ls_stage = stage_display_info(stage, stage_source)
 
-    # Get all stops for dropdown, filtered by operator when specified
-    if operator and operator != "both":
-        stops_query = "SELECT DISTINCT stop_name FROM stops WHERE operator = ? ORDER BY stop_name"
-        all_stops = [row[0] for row in conn.execute(stops_query, [operator]).fetchall()]
-    else:
-        stops_query = "SELECT DISTINCT stop_name FROM stops ORDER BY stop_name"
-        all_stops = [row[0] for row in conn.execute(stops_query).fetchall()]
+    # Region first: every query below reads only this region's operators.
+    region_param = region
+    region = request_region(request, region_param, operator)
+    if operator not in OPERATOR_FILTERS:
+        operator = "both"
+    scope = scoped_operators(operator, region)
+    region_ctx = region_context(region, operator)
+    operator = region_ctx["operator"]  # a network from another region reads as "both"
+
+    # Stops for the dropdown: the active region's networks only
+    op_where, op_params = operator_clause(scope, keyword="WHERE")
+    all_stops = [
+        row[0] for row in conn.execute(
+            f"SELECT DISTINCT stop_name FROM stops {op_where} ORDER BY stop_name",
+            op_params,
+        ).fetchall()
+    ]
 
     # Handle date selection
     search_date_parsed = None
@@ -178,10 +194,6 @@ def search_page(
     if day_type not in ["weekday", "saturday", "sunday"]:
         day_type = "weekday"
 
-    # Validate operator filter (default: show both networks)
-    if operator not in OPERATOR_FILTERS:
-        operator = "both"
-
     # Leave now, depart at, or arrive by (bad input falls back to now)
     window = parse_window(when, at)
     window_context = {"when": window.mode, "at": window.at_hhmm}
@@ -203,7 +215,7 @@ def search_page(
 
     # If no search yet, show empty form
     if not from_stop:
-        return templates.TemplateResponse(
+        return remember_region(templates.TemplateResponse(
             request=request,
             name="pages/index.html",
             context={
@@ -213,7 +225,7 @@ def search_page(
                 "to_stop": "",
                 "day_type": day_type,
                 "search_date": search_date or "",
-                "operator": operator,
+                **region_ctx,
                 **window_context,
                 "results": None,
                 "ls_stage": ls_stage,
@@ -221,12 +233,13 @@ def search_page(
                 "rail_notice": rail_notice,
                 **trust_context(conn),
             }
-        )
+        ), request, region_param, region)
 
     # If only from_stop is selected, redirect to single-stop view
     if not to_stop or to_stop == from_stop:
         return RedirectResponse(
-            url=f"/stop/{quote(from_stop, safe='')}?day_type={day_type}&operator={operator}")
+            url=(f"/stop/{quote(from_stop, safe='')}?day_type={day_type}"
+                 f"&operator={operator}{region_ctx['region_query']}"))
 
     try:
         # Get current time for filtering
@@ -258,19 +271,23 @@ def search_page(
             "Journey search: %r → %r, %r, %s", from_stop, to_stop, day_type, time_context
         )
 
-        # Get block numbers for load shedding assessment (if available in DB)
+        # Get block numbers for load shedding assessment (if available in DB).
+        # Names repeat between regions, so the lookup stays in this one.
+        op_and = op_where.replace("WHERE", "AND", 1)
         from_block = None
         to_block = None
         try:
             from_block_result = conn.execute(
-                "SELECT ls_block FROM stops WHERE stop_name = ? LIMIT 1", [from_stop]
+                f"SELECT ls_block FROM stops WHERE stop_name = ? {op_and} LIMIT 1",
+                [from_stop, *op_params],
             ).fetchone()
             from_block = (
                 from_block_result[0] if from_block_result and from_block_result[0] else None
             )
 
             to_block_result = conn.execute(
-                "SELECT ls_block FROM stops WHERE stop_name = ? LIMIT 1", [to_stop]
+                f"SELECT ls_block FROM stops WHERE stop_name = ? {op_and} LIMIT 1",
+                [to_stop, *op_params],
             ).fetchone()
             to_block = to_block_result[0] if to_block_result and to_block_result[0] else None
         except Exception as e:
@@ -281,11 +298,11 @@ def search_page(
 
         # Search for direct connections (scoped to selected operator)
         direct_df = _without_expired_direct(
-            find_connections(conn, from_stop, to_stop, day_type, operator), expired_uct
+            find_connections(conn, from_stop, to_stop, day_type, scope), expired_uct
         )
         if live:
             direct_df = _with_overnight_carryover(
-                direct_df, conn, from_stop, to_stop, operator, expired_uct, now
+                direct_df, conn, from_stop, to_stop, scope, expired_uct, now
             )
 
         # After the last bus, results switch to tomorrow's first departures
@@ -308,7 +325,7 @@ def search_page(
                 logger.info("No upcoming buses today, showing tomorrow's departures")
                 if tomorrow_type != day_type:
                     direct_df = _without_expired_direct(
-                        find_connections(conn, from_stop, to_stop, tomorrow_type, operator),
+                        find_connections(conn, from_stop, to_stop, tomorrow_type, scope),
                         expired_uct,
                     )
                 direct_df = direct_df.head(10)
@@ -321,7 +338,7 @@ def search_page(
         if direct_df.empty:
             logger.info("No direct connections, searching for transfers...")
             transfer_df = _without_expired_transfers(
-                find_transfer_connections(conn, from_stop, to_stop, day_type, operator=operator),
+                find_transfer_connections(conn, from_stop, to_stop, day_type, operator=scope),
                 expired_uct,
             )
             if window.mode == ARRIVE:
@@ -337,7 +354,7 @@ def search_page(
                     if tomorrow_type != day_type:
                         transfer_df = _without_expired_transfers(
                             find_transfer_connections(
-                                conn, from_stop, to_stop, tomorrow_type, operator=operator
+                                conn, from_stop, to_stop, tomorrow_type, operator=scope
                             ),
                             expired_uct,
                         )
@@ -443,6 +460,7 @@ def search_page(
                         dep=row["dep"][:5],
                         arr=row["arr"][:5],
                         operator=operator or "both",
+                        region=region,
                     ),
                 })
 
@@ -521,6 +539,7 @@ def search_page(
                         day_type=results_day_type,
                         legs=legs_data,
                         operator=operator or "both",
+                        region=region,
                     ),
                     **preview_meta,
                 })
@@ -545,7 +564,7 @@ def search_page(
                 "to_stop": to_stop,
                 "day_type": day_type,
                 "search_date": search_date or "",
-                "operator": operator,
+                **region_ctx,
                 **window_context,
                 "results": results,
                 "ls_stage": ls_stage,
@@ -572,7 +591,7 @@ def search_page(
                 "to_stop": to_stop,
                 "day_type": day_type,
                 "search_date": search_date or "",
-                "operator": operator,
+                **region_ctx,
                 **window_context,
                 "results": None,
                 "error": f"Error searching for journeys: {str(e)}",

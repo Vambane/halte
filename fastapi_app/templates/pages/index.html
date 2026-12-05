@@ -8,7 +8,7 @@
   <!-- ====== HERO ====== -->
   <section class="hero">
     <h1 class="hero-title">Plan your journey</h1>
-    <p class="hero-subtitle">Search timetables and connections across Cape Town's bus and train networks</p>
+    <p class="hero-subtitle">{% if region == 'gauteng' %}Search Rea Vaya and A Re Yeng timetables in Johannesburg and Pretoria{% else %}Search timetables and connections across Cape Town's bus and train networks{% endif %}</p>
   </section>
 
   <!-- ====== RECENT SEARCHES ====== -->
@@ -26,7 +26,7 @@
             <label class="form-label" id="label-from">From</label>
             {# Shown by nearest.js only when the browser can share location #}
             <button type="button" class="btn-locate" id="locate-btn" hidden
-                    data-operator="{{ operator }}"
+                    data-operator="{{ operator }}" data-region="{{ region }}"
                     aria-describedby="locate-status">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2.5"/>
@@ -134,27 +134,15 @@
         <div class="form-group">
           <span class="form-label" id="label-operator">Network</span>
           <div class="segmented" role="radiogroup" aria-labelledby="label-operator">
+            {% for value, label in network_options %}
             <span class="segmented-option">
-              <input type="radio" name="operator" value="both" id="op-both"
-                     class="segmented-input" {% if operator == 'both' %}checked{% endif %}>
-              <label for="op-both" class="segmented-label">All</label>
+              <input type="radio" name="operator" value="{{ value }}" id="op-{{ value }}"
+                     class="segmented-input" {% if operator == value %}checked{% endif %}>
+              <label for="op-{{ value }}" class="segmented-label">{{ label }}</label>
             </span>
-            <span class="segmented-option">
-              <input type="radio" name="operator" value="myciti" id="op-myciti"
-                     class="segmented-input" {% if operator == 'myciti' %}checked{% endif %}>
-              <label for="op-myciti" class="segmented-label">MyCiTi</label>
-            </span>
-            <span class="segmented-option">
-              <input type="radio" name="operator" value="uct" id="op-uct"
-                     class="segmented-input" {% if operator == 'uct' %}checked{% endif %}>
-              <label for="op-uct" class="segmented-label">UCT</label>
-            </span>
-            <span class="segmented-option">
-              <input type="radio" name="operator" value="metrorail" id="op-metrorail"
-                     class="segmented-input" {% if operator == 'metrorail' %}checked{% endif %}>
-              <label for="op-metrorail" class="segmented-label">Metrorail</label>
-            </span>
+            {% endfor %}
           </div>
+          {% if region != 'cape-town' %}<input type="hidden" name="region" value="{{ region }}">{% endif %}
         </div>
       </div>
 
@@ -211,7 +199,7 @@
         </button>
 
         {% if from_stop and to_stop %}
-        <a href="/search?from_stop={{ to_stop }}&to_stop={{ from_stop }}&day_type={{ day_type }}&operator={{ operator }}{% if search_date %}&search_date={{ search_date }}{% endif %}{% if when and when != 'now' %}&when={{ when }}&at={{ at }}{% endif %}"
+        <a href="/search?from_stop={{ to_stop }}&to_stop={{ from_stop }}&day_type={{ day_type }}&operator={{ operator }}{{ region_query }}{% if search_date %}&search_date={{ search_date }}{% endif %}{% if when and when != 'now' %}&when={{ when }}&at={{ at }}{% endif %}"
            class="btn btn-ghost btn-icon btn-swap"
            id="swap-btn"
            title="Swap origin and destination"

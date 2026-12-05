@@ -3,38 +3,45 @@ import logging
 from typing import Any, Dict, Optional
 
 import duckdb
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from fastapi_app.config import OPERATOR_FILTERS
 from fastapi_app.dependencies import get_connection
+from fastapi_app.services.region import request_region, scoped_operators
 from fastapi_app.services.stop_locations import stop_locations
 from fastapi_app.services.trip_preview import build_trip_preview
+from regions import REGIONS, operator_clause
 from system_map import build_network
 
 logger = logging.getLogger(__name__)
 
 OPERATOR_PATTERN = "^(" + "|".join(OPERATOR_FILTERS) + ")$"
+REGION_PATTERN = "^(" + "|".join(REGIONS) + ")$"
 
 router = APIRouter()
 
 
 @router.get("/map/network")
 def network_data(
+    request: Request,
     operator: Optional[str] = Query("both", pattern=OPERATOR_PATTERN),
+    region: Optional[str] = Query(None, pattern=REGION_PATTERN),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ) -> Dict[str, Any]:
     """
     Get network graph data for the system map.
 
     Args:
-        operator: 'both', 'myciti', 'uct' or 'metrorail' — filter to one network.
+        operator: 'both' or one operator (regions.py) — filter to one network.
+        region: 'cape-town' or 'gauteng'; defaults as services/region.py says.
 
     Returns:
         Dict containing nodes, links, routes, and paths for Leaflet rendering
     """
     try:
         logger.info(f"Building network graph (operator={operator})...")
-        network = build_network(conn, operator=operator or "both")
+        reg = request_region(request, region, operator)
+        network = build_network(conn, operator=scoped_operators(operator, reg))
         logger.info(
             f"Network graph built: {len(network.get('nodes', []))} nodes, "
             f"{len(network.get('routes', []))} routes"
@@ -49,25 +56,27 @@ def network_data(
 
 @router.get("/stops")
 def list_stops(
+    request: Request,
     operator: Optional[str] = Query("both", pattern=OPERATOR_PATTERN),
+    region: Optional[str] = Query(None, pattern=REGION_PATTERN),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ) -> Dict[str, Any]:
     """
     Get list of all stops for autocomplete/dropdown.
 
     Args:
-        operator: 'both', 'myciti', 'uct' or 'metrorail' — filter to one network.
+        operator: 'both' or one operator (regions.py) — filter to one network.
+        region: 'cape-town' or 'gauteng'; defaults as services/region.py says.
 
     Returns:
         Dict with stops list
     """
     try:
-        if operator and operator != "both":
-            query = "SELECT DISTINCT stop_name FROM stops WHERE operator = ? ORDER BY stop_name"
-            result = conn.execute(query, [operator]).fetchall()
-        else:
-            query = "SELECT DISTINCT stop_name FROM stops ORDER BY stop_name"
-            result = conn.execute(query).fetchall()
+        reg = request_region(request, region, operator)
+        where, params = operator_clause(scoped_operators(operator, reg), keyword="WHERE")
+        result = conn.execute(
+            f"SELECT DISTINCT stop_name FROM stops {where} ORDER BY stop_name", params
+        ).fetchall()
         stops = [row[0] for row in result]
         return {"stops": stops}
     except Exception as e:
@@ -77,7 +86,9 @@ def list_stops(
 
 @router.get("/stops/locations")
 def stop_locations_api(
+    request: Request,
     operator: Optional[str] = Query("both", pattern=OPERATOR_PATTERN),
+    region: Optional[str] = Query(None, pattern=REGION_PATTERN),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ) -> Dict[str, Any]:
     """Coordinates of searchable stops, for "Use my location".
@@ -86,7 +97,8 @@ def stop_locations_api(
     never sent here.
     """
     try:
-        return stop_locations(conn, operator or "both")
+        reg = request_region(request, region, operator)
+        return stop_locations(conn, operator or "both", reg)
     except Exception as e:
         logger.error(f"Error fetching stop locations: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch stop locations") from e

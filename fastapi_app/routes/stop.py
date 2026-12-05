@@ -14,6 +14,9 @@ from fastapi_app.config import OPERATOR_FILTERS, settings
 from fastapi_app.dependencies import get_connection
 from fastapi_app.services.ls_service import get_effective_stage, stage_display_info
 from fastapi_app.services.metrorail_notes import metrorail_notice, serves_rail
+from fastapi_app.services.region import (
+    region_context, remember_region, request_region, scoped_operators,
+)
 from fastapi_app.services.service_day import (
     DAY_LABELS,
     day_type_for,
@@ -24,6 +27,7 @@ from fastapi_app.services.service_day import (
 )
 from fastapi_app.services.trust import trust_context
 from fastapi_app.services.uct_validity import serves_uct, uct_expiry_state
+from regions import operator_clause
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +55,7 @@ def _load_board(  # pylint: disable=too-many-arguments,too-many-positional-argum
     stop_name: str,
     day_type: str,
     from_time: str,
-    operator: str,
+    operator,
     expired_uct: set[str],
 ) -> tuple[list[dict], dict]:
     """Routes serving *stop_name* on *day_type*, and each one's next 10 departures.
@@ -59,8 +63,8 @@ def _load_board(  # pylint: disable=too-many-arguments,too-many-positional-argum
     Departures before *from_time* (HH:MM:SS) are left out. Routes with no
     departures left are kept in the route list but have no board entry.
     """
-    op_filter = "AND d.operator = ?" if operator != "both" else ""
-    op_params: list = [operator] if operator != "both" else []
+    # *operator* is the resolved operator tuple for the request's region.
+    op_filter, op_params = operator_clause(operator, column="d.operator")
 
     # The DB has no GTFS trips/calendar: day_type filtering is direct.
     routes_result = conn.execute(
@@ -129,12 +133,13 @@ def _merge_boards(earlier: tuple[list, dict], later: tuple[list, dict]) -> tuple
 
 @router.get("/stop/{stop_name}", response_class=HTMLResponse)
 # One handler builds the whole departure board; splitting it is tracked as a refactor.
-# pylint: disable-next=too-many-locals,too-many-branches,too-many-statements
+# pylint: disable-next=too-many-locals,too-many-branches,too-many-statements,too-many-arguments,too-many-positional-arguments
 def stop_view(
     request: Request,
     stop_name: str,
     day_type: Optional[str] = None,
-    operator: Optional[str] = None,  # 'both' | 'myciti' | 'uct' | 'metrorail'
+    operator: Optional[str] = None,  # 'both' or one operator (regions.py)
+    region: Optional[str] = None,    # 'cape-town' | 'gauteng' (services/region.py)
     conn: duckdb.DuckDBPyConnection = Depends(get_connection)
 ):
     """
@@ -157,9 +162,14 @@ def stop_view(
         if day_type not in ["weekday", "saturday", "sunday"]:
             day_type = "weekday"
 
-        # Validate operator filter (default: show both networks)
+        # Region first: the board reads only this region's operators.
+        region_param = region
+        region = request_region(request, region_param, operator)
         if operator not in OPERATOR_FILTERS:
             operator = "both"
+        scope = scoped_operators(operator, region)
+        region_ctx = region_context(region, operator)
+        operator = region_ctx["operator"]
 
         # Per-route UCT validity: expired routes are hidden and the banner shown
         expired_uct: set[str] = set()
@@ -192,8 +202,10 @@ def stop_view(
         # Get stop's load shedding block (if available in DB)
         stop_block = None
         try:
+            op_and, op_params = operator_clause(scope)
             block_result = conn.execute(
-                "SELECT ls_block FROM stops WHERE stop_name = ? LIMIT 1", [stop_name]
+                f"SELECT ls_block FROM stops WHERE stop_name = ? {op_and} LIMIT 1",
+                [stop_name, *op_params],
             ).fetchone()
             stop_block = block_result[0] if block_result and block_result[0] else None
         except Exception as e:
@@ -214,14 +226,14 @@ def stop_view(
         live = is_live_board(day_type, now)
         routes, departures = _load_board(
             conn, stop_name, day_type, current_time if live else "00:00:00",
-            operator, expired_uct,
+            scope, expired_uct,
         )
         if live:
             # Just after midnight, yesterday's late trips are still running.
             carry = overnight_carryover(now)
             if carry:
                 y_routes, y_departures = _load_board(
-                    conn, stop_name, carry[0], carry[1], operator, expired_uct
+                    conn, stop_name, carry[0], carry[1], scope, expired_uct
                 )
                 routes, departures = _merge_boards(
                     (y_routes, y_departures), (routes, departures)
@@ -237,7 +249,7 @@ def stop_view(
                     "page": "stop",
                     "stop_name": stop_name,
                     "day_type": day_type,
-                    "operator": operator,
+                    **region_ctx,
                     "routes": [],
                     "departures": {},
                     "error": f"No routes found for stop '{stop_name}' on {day_type}s",
@@ -255,7 +267,7 @@ def stop_view(
         if live and not departures:
             tomorrow, tomorrow_type = next_service_day(now)
             t_routes, t_departures = _load_board(
-                conn, stop_name, tomorrow_type, "00:00:00", operator, expired_uct
+                conn, stop_name, tomorrow_type, "00:00:00", scope, expired_uct
             )
             if t_departures:
                 routes, departures = t_routes, t_departures
@@ -267,14 +279,14 @@ def stop_view(
                 }
 
         templates = request.app.state.templates
-        return templates.TemplateResponse(
+        return remember_region(templates.TemplateResponse(
             request=request,
             name="pages/stop.html",
             context={
                 "page": "stop",
                 "stop_name": stop_name,
                 "day_type": day_type,
-                "operator": operator,
+                **region_ctx,
                 "routes": routes,
                 "departures": departures,
                 "current_time": current_time[:5],
@@ -288,7 +300,7 @@ def stop_view(
                 "rail_notice": rail_notice,
                 **trust_context(conn, show_shedding_trust=bool(ls_warning)),
             }
-        )
+        ), request, region_param, region)
 
     except Exception as e:
         logger.error(f"Error in stop view: {e}", exc_info=True)
