@@ -1,0 +1,308 @@
+{
+  "operator": "cput",
+  "published": "2023-06-07",
+  "disclaimer_url": "https://www.cput.ac.za/student/campus-life/shuttle-services-transport",
+  "routes": [
+    {
+      "route_id": "CPUT001",
+      "slug": "belpark",
+      "route_name": "Belpark",
+      "campus": "bellville",
+      "departures": [
+        {"stop_name": "Belpark", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Belpark", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT002",
+      "slug": "cape-suites",
+      "route_name": "Cape Suites",
+      "campus": "ct",
+      "departures": [
+        {"stop_name": "Cape Suites", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Cape Suites", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT003",
+      "slug": "catsville",
+      "route_name": "Catsville",
+      "campus": "ct",
+      "notes": "Unusual 10:30 inbound departure before standard pattern starts at 12:00.",
+      "departures": [
+        {"stop_name": "Catsville", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Catsville", "day_type": "weekday", "times": ["10:30", "12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT004",
+      "slug": "de-goede",
+      "route_name": "De Goede",
+      "campus": "bellville",
+      "departures": [
+        {"stop_name": "De Goede", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "De Goede", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT005",
+      "slug": "ellie-house",
+      "route_name": "Ellie House",
+      "campus": "bellville",
+      "notes": "Complex multi-stop route via CPUT Bellville Campus and Tygerberg Hospital. Outbound times from Ellie House via B/Ville Campus to Tygerberg. Some trips originate at B/Ville Campus, not Ellie House.",
+      "departures": [
+        {"stop_name": "Ellie House", "direction": "outbound", "destination": "Tygerberg Hospital", "day_type": "weekday", "times": ["07:00", "08:00", "08:40", "09:00"]},
+        {"stop_name": "Tygerberg Hospital", "direction": "inbound", "destination": "Ellie House", "day_type": "weekday", "times": ["08:20", "14:00", "16:00", "18:20"]}
+      ]
+    },
+    {
+      "route_id": "CPUT006",
+      "slug": "ewr",
+      "route_name": "EWR",
+      "campus": "ct",
+      "departures": [
+        {"stop_name": "EWR", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "EWR", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT007",
+      "slug": "granger-bay",
+      "route_name": "Granger Bay",
+      "campus": "ct",
+      "notes": "First morning trip originates at Orchard (06:20) rather than Granger Bay. One inbound trip at 14:00 travels via Cape Suites. Page 2 of original PDF is blank. Timetable spans pages 1, 3, and 4.",
+      "departures": [
+        {"stop_name": "Orchard", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:20"]},
+        {"stop_name": "Granger Bay", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Granger Bay", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00", "12:00", "14:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT008",
+      "slug": "harfield",
+      "route_name": "Harfield",
+      "campus": "mowbray",
+      "notes": "Two parallel shuttle services on this route: one at :00/:30 and a second at :15/:45. Combined times shown. The :15/:45 service ends earlier (inbound to 18:15 vs 22:00 for :00/:30 service).",
+      "departures": [
+        {"stop_name": "Harfield", "direction": "outbound", "destination": "Mowbray Campus", "day_type": "weekday", "times": ["07:00", "07:15", "07:30", "07:45", "08:00", "08:15", "08:30", "08:45", "09:00", "09:15", "09:45", "10:00", "10:15", "11:00", "11:15"]},
+        {"stop_name": "Mowbray Campus", "direction": "inbound", "destination": "Harfield", "day_type": "weekday", "times": ["12:00", "12:15", "13:00", "13:15", "14:00", "14:15", "14:30", "14:45", "15:00", "15:15", "15:30", "15:45", "16:00", "16:15", "16:30", "16:45", "17:00", "17:15", "17:30", "17:45", "18:00", "18:15", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT009",
+      "slug": "intercampus",
+      "route_name": "Intercampus (B/Ville ↔ CT)",
+      "campus": "both",
+      "notes": "Inter-campus shuttle linking CPUT Bellville and CPUT CT campuses. First trip from B/Ville and trip at 16:00 from CT travel via GSH (Groote Schuur Hospital area). Runs hourly. Duplicate timetable columns found in original PDF (identical schedule shown twice).",
+      "departures": [
+        {"stop_name": "CPUT Bellville Campus", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00", "21:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT010",
+      "slug": "kruskal",
+      "route_name": "Kruskal",
+      "campus": "bellville",
+      "departures": [
+        {"stop_name": "Kruskal", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Kruskal", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT011",
+      "slug": "melade",
+      "route_name": "Melade",
+      "campus": "bellville",
+      "notes": "Outbound 07:30 trip is missing from original timetable (gap between 07:00 and 08:00). Original shows '18:000' typo for 18:00 inbound — corrected here.",
+      "departures": [
+        {"stop_name": "Melade", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Melade", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT012",
+      "slug": "mowbray",
+      "route_name": "Mowbray",
+      "campus": "ct",
+      "notes": "All-day bidirectional 30-minute headway service via St Peters between Mowbray and CPUT CT Campus.",
+      "departures": [
+        {"stop_name": "Mowbray", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:30", "08:30", "09:30", "10:30", "11:30", "12:30", "13:30", "14:30", "15:30", "16:30", "17:30", "18:30", "19:30", "20:30", "21:30"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Mowbray", "day_type": "weekday", "times": ["07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT013",
+      "slug": "nmj",
+      "route_name": "NMJ",
+      "campus": "ct",
+      "departures": [
+        {"stop_name": "NMJ", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "NMJ", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT014",
+      "slug": "orchard-bellville",
+      "route_name": "Orchard (Bellville)",
+      "campus": "bellville",
+      "departures": [
+        {"stop_name": "Orchard", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Orchard", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT015",
+      "slug": "orchard-d6",
+      "route_name": "Orchard (D6)",
+      "campus": "ct",
+      "notes": "Irregular ~2-hour cycle service. Outbound at :00 and :40 alternating. No inbound trip corresponds to the first outbound at 07:00.",
+      "departures": [
+        {"stop_name": "Orchard", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["07:00", "09:00", "10:40", "12:40", "14:40", "16:40", "18:40", "20:40"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Orchard", "day_type": "weekday", "times": ["10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT016",
+      "slug": "park-central",
+      "route_name": "Park Central",
+      "campus": "bellville",
+      "departures": [
+        {"stop_name": "Park Central", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Park Central", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT017",
+      "slug": "plein-via-president",
+      "route_name": "Plein (via President)",
+      "campus": "ct",
+      "departures": [
+        {"stop_name": "Plein Street", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Plein Street", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT018",
+      "slug": "regkam",
+      "route_name": "Regkam",
+      "campus": "bellville",
+      "departures": [
+        {"stop_name": "Regkam", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Regkam", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT019",
+      "slug": "ruskin",
+      "route_name": "Ruskin",
+      "campus": "ct",
+      "notes": "Complex multi-stop route via Roland Campus (Roland Street). Three sub-services: (1) full Ruskin↔CPUT CT via Roland Campus, (2) short CT→Roland Campus only, (3) short Roland Campus→CT only. Original has '15.5' typo for 15:50 (corrected) and 'CANPUS' misspelling for CAMPUS.",
+      "departures": [
+        {"stop_name": "Ruskin Street", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "09:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Ruskin Street", "day_type": "weekday", "times": ["08:50", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "17:40", "18:00", "19:00", "20:00", "21:00", "22:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "outbound", "destination": "Roland Campus", "day_type": "weekday", "times": ["08:30", "13:35", "14:20", "15:10", "15:40", "21:40"]},
+        {"stop_name": "Roland Campus", "direction": "inbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["13:45", "14:30", "15:15", "15:50", "17:50", "21:45"]}
+      ]
+    },
+    {
+      "route_id": "CPUT020",
+      "slug": "sheriff-house",
+      "route_name": "Sheriff House",
+      "campus": "bellville",
+      "notes": "90-minute outbound headway in the morning. 5 outbound trips, 10 inbound trips.",
+      "departures": [
+        {"stop_name": "Sheriff House", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:30", "08:30", "09:30", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Sheriff House", "day_type": "weekday", "times": ["12:00", "13:00", "14:30", "15:30", "16:30", "17:30", "18:30", "19:30", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT021",
+      "slug": "southern-life",
+      "route_name": "Southern Life",
+      "campus": "bellville",
+      "notes": "Identical schedule to Sheriff House: 90-minute outbound headway. 5 outbound, 10 inbound.",
+      "departures": [
+        {"stop_name": "Southern Life", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:30", "08:30", "09:30", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Southern Life", "day_type": "weekday", "times": ["12:00", "13:00", "14:30", "15:30", "16:30", "17:30", "18:30", "19:30", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT022",
+      "slug": "stanhope",
+      "route_name": "Stanhope",
+      "campus": "mowbray",
+      "notes": "Serves Mowbray Campus (not CT or Bellville). Outbound times are hourly 07:00–11:00. Original shows '20;00' and '21;00' with semicolons instead of colons — corrected to 20:00 and 21:00.",
+      "departures": [
+        {"stop_name": "Stanhope", "direction": "outbound", "destination": "Mowbray Campus", "day_type": "weekday", "times": ["07:00", "08:00", "09:00", "10:00", "11:00"]},
+        {"stop_name": "Mowbray Campus", "direction": "inbound", "destination": "Stanhope", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT023",
+      "slug": "st-peters",
+      "route_name": "St Peters",
+      "campus": "ct",
+      "notes": "All-day 30-minute headway service Mowbray (via St Peters) ↔ CPUT CT Campus. First morning trip at 06:30 originates from Orchard before the main St Peters service begins.",
+      "departures": [
+        {"stop_name": "Orchard", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30"]},
+        {"stop_name": "Mowbray", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["08:00", "09:00", "10:00", "11:30", "12:30", "13:30", "14:30", "15:30", "16:30", "17:30", "18:30", "19:30", "20:30", "21:30"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "St Peters / Mowbray", "day_type": "weekday", "times": ["07:30", "08:30", "09:30", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT024",
+      "slug": "student-junction",
+      "route_name": "Student Junction",
+      "campus": "ct",
+      "notes": "Serves Student Junction complexes 1, 2 and 3. Identical ~2-hour cycle pattern to Orchard (D6). No inbound trip pairs with first outbound at 07:00.",
+      "departures": [
+        {"stop_name": "Student Junction", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["07:00", "09:00", "10:40", "12:40", "14:40", "16:40", "18:40", "20:40"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Student Junction", "day_type": "weekday", "times": ["10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT025",
+      "slug": "theresa-court",
+      "route_name": "Theresa Court",
+      "campus": "bellville",
+      "departures": [
+        {"stop_name": "Theresa Court", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "11:00"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Theresa Court", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT026",
+      "slug": "toplin",
+      "route_name": "Toplin",
+      "campus": "bellville",
+      "notes": "Unusual schedule: 12 outbound trips throughout the day (Picton via Toplin House Res → B/Ville, every ~90 min from 06:30 to 18:30) but only 3 inbound trips late evening. Students appear to use other transport during the day to return to Toplin House.",
+      "departures": [
+        {"stop_name": "Picton Street", "direction": "outbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["06:30", "07:30", "08:30", "09:30", "11:00", "12:00", "13:00", "14:30", "15:30", "16:30", "17:30", "18:30"]},
+        {"stop_name": "CPUT Bellville Campus", "direction": "inbound", "destination": "Toplin House Res", "day_type": "weekday", "times": ["19:30", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT027",
+      "slug": "vogue-house",
+      "route_name": "Vogue House",
+      "campus": "ct",
+      "notes": "Missing 09:30 outbound trip compared to other CT routes. Has an extra 20:30 inbound trip not seen on other CT routes.",
+      "departures": [
+        {"stop_name": "Vogue House", "direction": "outbound", "destination": "CPUT CT Campus", "day_type": "weekday", "times": ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "10:00", "11:00"]},
+        {"stop_name": "CPUT CT Campus", "direction": "inbound", "destination": "Vogue House", "day_type": "weekday", "times": ["12:00", "13:00", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "20:00", "20:30", "21:00", "22:00"]}
+      ]
+    },
+    {
+      "route_id": "CPUT028",
+      "slug": "wellington",
+      "route_name": "Wellington",
+      "campus": "both",
+      "notes": "Inter-campus shuttle between CPUT Bellville and CPUT Wellington Campus. First outbound at 06:45 (not 06:30 like all other routes). ~2-hour headway.",
+      "departures": [
+        {"stop_name": "CPUT Bellville Campus", "direction": "outbound", "destination": "CPUT Wellington Campus", "day_type": "weekday", "times": ["06:45", "09:00", "11:00", "13:00", "15:00", "17:00"]},
+        {"stop_name": "CPUT Wellington Campus", "direction": "inbound", "destination": "CPUT Bellville Campus", "day_type": "weekday", "times": ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00"]}
+      ]
+    }
+  ]
+}
