@@ -59,6 +59,16 @@ UCT_COLORS = [
     "#347B98", "#005C78", "#1A759F", "#168AAD", "#006D5B",
 ]
 
+# CPUT shuttle palette — warm amber/rust tones distinct from MyCiTi and UCT
+CPUT_COLORS = [
+    "#7B3F00", "#A0522D", "#C46200", "#8B4513", "#B5651D",
+    "#CD853F", "#D2691E", "#9B4400", "#C47A3A", "#A05C34",
+    "#B87333", "#96531A", "#CF7B2B", "#8A4A1E", "#BB6633",
+    "#A0400D", "#C4722A", "#7E3F17", "#B05C20", "#923D16",
+    "#D4813A", "#8E4A22", "#BF6B30", "#9A4B1A", "#A86028",
+    "#C07828", "#874218", "#B96535", "#934520", "#C06030",
+]
+
 
 # Metrorail lines — one fixed colour each so a line keeps its colour
 # whatever the network filter. All pass WCAG AA under white badge text.
@@ -73,12 +83,14 @@ RAIL_FALLBACK = "#5B2C83"
 
 
 def _route_color(route_id: str, trunk_i: int, direct_i: int,
-                 area_i: int, uct_i: int = 0) -> str:
+                 area_i: int, uct_i: int = 0, cput_i: int = 0) -> str:
     """Pick a color from the palette matching the route's category."""
     if route_id.startswith("MR-"):
         return RAIL_COLORS.get(route_id, RAIL_FALLBACK)
     if route_id.startswith("UCT"):
         return UCT_COLORS[uct_i % len(UCT_COLORS)]
+    if route_id.startswith("CPUT"):
+        return CPUT_COLORS[cput_i % len(CPUT_COLORS)]
     if route_id.startswith("T"):
         return TRUNK_COLORS[trunk_i % len(TRUNK_COLORS)]
     if route_id.startswith("D"):
@@ -109,13 +121,15 @@ def get_route_colors(
         params,
     ).fetchall()
     colors: dict[str, str] = {}
-    trunk_i = direct_i = area_i = uct_i = 0
+    trunk_i = direct_i = area_i = uct_i = cput_i = 0
     for (route_id,) in rows:
-        colors[route_id] = _route_color(route_id, trunk_i, direct_i, area_i, uct_i)
+        colors[route_id] = _route_color(route_id, trunk_i, direct_i, area_i, uct_i, cput_i)
         if route_id.startswith("MR-"):
             pass  # fixed per-line colours, no palette slot used
         elif route_id.startswith("UCT"):
             uct_i += 1
+        elif route_id.startswith("CPUT"):
+            cput_i += 1
         elif route_id.startswith("T"):
             trunk_i += 1
         elif route_id.startswith("D"):
@@ -131,6 +145,8 @@ def _route_category(route_id: str) -> str:
         return "Metrorail"
     if route_id.startswith("UCT"):
         return "UCT Shuttle"
+    if route_id.startswith("CPUT"):
+        return "CPUT Shuttle"
     if route_id.startswith("T"):
         return "Trunk"
     if route_id.startswith("D"):
@@ -361,13 +377,15 @@ def build_network(
 
     # --- assign colors per route, grouped by category like the legend ---
     colors: dict[str, str] = {}
-    trunk_i = direct_i = area_i = uct_i = 0
+    trunk_i = direct_i = area_i = uct_i = cput_i = 0
     for route_id in sorted(ordered["route_id"].unique()):
-        colors[route_id] = _route_color(route_id, trunk_i, direct_i, area_i, uct_i)
+        colors[route_id] = _route_color(route_id, trunk_i, direct_i, area_i, uct_i, cput_i)
         if route_id.startswith("MR-"):
             pass  # fixed per-line colours, no palette slot used
         elif route_id.startswith("UCT"):
             uct_i += 1
+        elif route_id.startswith("CPUT"):
+            cput_i += 1
         elif route_id.startswith("T"):
             trunk_i += 1
         elif route_id.startswith("D"):

@@ -2,13 +2,14 @@
 run_etl.py — Multi-Operator ETL Runner
 ========================================
 One-command pipeline for scraping and loading timetable data from
-MyCiTi, UCT shuttle and/or Metrorail into data/myciti.duckdb.
+MyCiTi, UCT shuttle, Metrorail and/or CPUT into data/myciti.duckdb.
 
 Usage:
     python3 run_etl.py                # scrape + load MyCiTi only (default)
     python3 run_etl.py --uct          # scrape + load UCT only
     python3 run_etl.py --metrorail    # load Metrorail Western Cape only
     python3 run_etl.py --metrorail --offline  # Metrorail from data/metrorail_raw/
+    python3 run_etl.py --cput         # load CPUT shuttle (from static JSON)
     python3 run_etl.py --all          # scrape + load every operator
     python3 run_etl.py --uct --offline  # UCT from cached PDFs
     python3 run_etl.py --inspect      # show what's in the DB
@@ -81,6 +82,29 @@ def _run_uct(db_path: Path, offline: bool = False) -> None:
         log.info(f"UCT data inconsistencies logged: {len(inconsistencies)}")
 
 
+def _run_cput(db_path: Path) -> None:
+    """Load CPUT shuttle timetables from static JSON (data/cput_timetables.json)."""
+    from etl.scrape_cput import scrape_all as scrape_cput  # pylint: disable=import-outside-toplevel
+
+    log.info("=== CPUT Shuttle ETL ===")
+    data = scrape_cput()
+
+    inconsistencies = data.pop("inconsistencies", [])
+
+    total_records = sum(len(v) for v in data.values())
+    if total_records == 0:
+        log.error(
+            "CPUT load returned no data.\n"
+            "  • Check that data/cput_timetables.json exists and is valid JSON."
+        )
+        return
+
+    load(data, db_path, operator="cput")
+
+    if inconsistencies:
+        log.info(f"CPUT data inconsistencies logged: {len(inconsistencies)}")
+
+
 def _run_metrorail(db_path: Path, offline: bool = False) -> None:
     """Load Metrorail Western Cape timetables (see etl/scrape_metrorail.py)."""
     from etl.scrape_metrorail import (  # pylint: disable=import-outside-toplevel
@@ -126,8 +150,12 @@ def main() -> None:
         help="Run Metrorail Western Cape ETL only.",
     )
     parser.add_argument(
+        "--cput", action="store_true",
+        help="Load CPUT shuttle timetables from static JSON (data/cput_timetables.json).",
+    )
+    parser.add_argument(
         "--all", action="store_true", dest="run_all",
-        help="Run ETL for all operators (MyCiTi + UCT + Metrorail).",
+        help="Run ETL for all operators (MyCiTi + UCT + Metrorail + CPUT).",
     )
     parser.add_argument(
         "--offline", action="store_true",
@@ -153,10 +181,13 @@ def main() -> None:
         _run_myciti(db_path)
         _run_uct(db_path, offline=args.offline)
         _run_metrorail(db_path, offline=args.offline)
+        _run_cput(db_path)
     elif args.metrorail:
         _run_metrorail(db_path, offline=args.offline)
     elif args.uct:
         _run_uct(db_path, offline=args.offline)
+    elif args.cput:
+        _run_cput(db_path)
     else:
         # Default: MyCiTi only (backwards compatible)
         _run_myciti(db_path)

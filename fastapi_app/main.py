@@ -26,6 +26,7 @@ from .security import (
     resolve_allowed_hosts,
     security_headers,
 )
+from .services.cput_notes import DISCLAIMER_HTML as cput_disclaimer, get_route_note as cput_route_note
 from .services.metrorail_notes import badge_label
 from .services.trust import get_scraped_at_display, get_scraped_at_raw
 from .services.uct_notes import uct_notes
@@ -81,6 +82,8 @@ jinja_env = Environment(
     loader=FileSystemLoader(str(templates_dir)), autoescape=True, auto_reload=True
 )
 jinja_env.globals["uct_notes"] = uct_notes
+jinja_env.globals["cput_disclaimer"] = cput_disclaimer
+jinja_env.globals["cput_route_note"] = cput_route_note
 # Display times as wall-clock HH:MM (stored overnight times run past 24:00).
 jinja_env.filters["clock"] = clock_time
 # Route chips in transfer chains: "MR-S" reads as "Southern" (bus ids unchanged).
