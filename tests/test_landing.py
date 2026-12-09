@@ -45,10 +45,10 @@ def test_landing_renders_at_root(client):
     assert "Plan a trip" in html
     assert 'href="/search"' in html
     assert "landing.css" in html
-    # Brand fonts live in the shared tokens file, loaded before landing.css.
+    # The font stack lives in the shared tokens file, loaded before landing.css.
     assert html.index("tokens.css") < html.index("landing.css")
     tokens = Path("fastapi_app/static/css/tokens.css").read_text(encoding="utf-8")
-    assert "CabinetGrotesk-Extrabold.woff2" in tokens
+    assert "-apple-system" in tokens
 
 
 def test_search_works_at_search_path(client):

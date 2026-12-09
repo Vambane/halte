@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="stop-page">
-    <!-- Page header: yellow hero band, same as the other app pages -->
+    <!-- Page header: large title, same as the other app pages -->
     <section class="hero">
         <h1 class="hero-title">{{ stop_name }}</h1>
         <p class="hero-subtitle">
@@ -37,6 +37,18 @@
         <strong>Timetable expired</strong>
         <p>{{ uct_stale_warning }}</p>
     </div>
+    {% endif %}
+
+    <!-- CPUT data disclaimer: shown when any CPUT route serves this stop -->
+    {% if routes %}
+    {% set ns = namespace(has_cput=false) %}
+    {% for route in routes %}{% if route.route_id.startswith('CPUT') %}{% set ns.has_cput = true %}{% endif %}{% endfor %}
+    {% if ns.has_cput %}
+    <div class="alert alert-info">
+        <strong>CPUT Shuttle timetable</strong>
+        <p>{{ cput_disclaimer | safe }}</p>
+    </div>
+    {% endif %}
     {% endif %}
 
   {% include "components/rail_notice.html" %}
@@ -94,7 +106,7 @@
                   {% if route.route_id not in seen_routes %}
                     {% if seen_routes.append(route.route_id) %}{% endif %}
                     <button type="button"
-                            class="route-badge route-badge--filterable {% if route.route_id.startswith('UCT') %}uct{% elif route.route_id.startswith('MR-') %}rail{% elif route.route_id.startswith('T') %}trunk{% elif route.route_id.startswith('D') %}direct{% else %}area{% endif %}"
+                            class="route-badge route-badge--filterable {% if route.route_id.startswith('UCT') %}uct{% elif route.route_id.startswith('CPUT') %}cput{% elif route.route_id.startswith('MR-') %}rail{% elif route.route_id.startswith('T') %}trunk{% elif route.route_id.startswith('D') %}direct{% else %}area{% endif %}"
                             data-route-id="{{ route.route_id }}">
                         {{ route.route_name }}
                     </button>
@@ -111,7 +123,7 @@
             <!-- Route header -->
             <div class="card-header">
                 <div class="u-row-4">
-                    <span class="route-badge {% if data.route.route_id.startswith('UCT') %}uct{% elif data.route.route_id.startswith('MR-') %}rail{% elif data.route.route_id.startswith('T') %}trunk{% elif data.route.route_id.startswith('D') %}direct{% else %}area{% endif %}">
+                    <span class="route-badge {% if data.route.route_id.startswith('UCT') %}uct{% elif data.route.route_id.startswith('CPUT') %}cput{% elif data.route.route_id.startswith('MR-') %}rail{% elif data.route.route_id.startswith('T') %}trunk{% elif data.route.route_id.startswith('D') %}direct{% else %}area{% endif %}">
                         {{ data.route.route_name }}
                     </span>
                     <span class="journey-direction">{{ data.route.direction }}</span>
@@ -121,6 +133,10 @@
             {% for note in uct_notes(data.route.route_id, board_day_type or day_type) %}
             <p class="metric-subtitle route-note">{{ note }}</p>
             {% endfor %}
+            {% set cput_note = cput_route_note(data.route.route_id) %}
+            {% if cput_note %}
+            <p class="metric-subtitle route-note">{{ cput_note }}</p>
+            {% endif %}
 
             <!-- Next departure metric -->
             {% if data.next_departure %}
