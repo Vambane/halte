@@ -7,19 +7,13 @@ import duckdb
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from fastapi_app.config import APP_DISCLAIMER
 from fastapi_app.dependencies import get_connection
 from fastapi_app.services.trust import trust_context
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-# Exact independence disclaimer (must match base.html app_disclaimer).
-APP_DISCLAIMER = (
-    "Halte is an independent app, not affiliated with the City of Cape Town, "
-    "MyCiTi, the University of Cape Town or PRASA (Metrorail)."
-)
-
 
 def _is_tracking(param: str) -> bool:
     """True for share-link tracking parameters that carry no search."""

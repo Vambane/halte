@@ -12,7 +12,11 @@ import ls_ui
 from disruption import _fmt_window, _windows_min
 from fastapi_app.config import OPERATOR_FILTERS, settings
 from fastapi_app.dependencies import get_connection
-from fastapi_app.services.ls_service import get_effective_stage, stage_display_info
+from fastapi_app.services.ls_service import (
+    get_effective_stage,
+    stage_display_info,
+    stop_ls_block,
+)
 from fastapi_app.services.metrorail_notes import metrorail_notice, serves_rail
 from fastapi_app.services.service_day import (
     DAY_LABELS,
@@ -134,7 +138,7 @@ def stop_view(
     request: Request,
     stop_name: str,
     day_type: Optional[str] = None,
-    operator: Optional[str] = None,  # 'both' | 'myciti' | 'uct' | 'metrorail'
+    operator: Optional[str] = None,  # 'both' | 'myciti' | 'uct' | 'metrorail' | 'cput'
     conn: duckdb.DuckDBPyConnection = Depends(get_connection)
 ):
     """
@@ -189,17 +193,8 @@ def stop_view(
         stage, stage_source = get_effective_stage()
         ls_stage = stage_display_info(stage, stage_source)
 
-        # Get stop's load shedding block (if available in DB)
-        stop_block = None
-        try:
-            block_result = conn.execute(
-                "SELECT ls_block FROM stops WHERE stop_name = ? LIMIT 1", [stop_name]
-            ).fetchone()
-            stop_block = block_result[0] if block_result and block_result[0] else None
-        except Exception as e:
-            # ls_block column doesn't exist - continue without block info
-            logger.debug(f"Load shedding blocks not available: {e}")
-            stop_block = None
+        # Stop's load shedding block (None when not mapped)
+        stop_block = stop_ls_block(conn, stop_name)
 
         # Get load shedding windows for this stop today
         ls_warning = None

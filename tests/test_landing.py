@@ -11,7 +11,8 @@ from fastapi_app.main import app
 
 DISCLAIMER = (
     "Halte is an independent app, not affiliated with the City of Cape Town, "
-    "MyCiTi, the University of Cape Town or PRASA (Metrorail)."
+    "MyCiTi, the University of Cape Town, the Cape Peninsula University of "
+    "Technology (CPUT) or PRASA (Metrorail)."
 )
 
 BANNED = (

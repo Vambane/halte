@@ -47,5 +47,13 @@ settings = Settings()
 
 # Network filters accepted by search, stop boards, journeys and the API.
 # "both" is the historical value for "every network" and stays for old links.
-OPERATORS = ("myciti", "uct", "metrorail")
+OPERATORS = ("myciti", "uct", "metrorail", "cput")
 OPERATOR_FILTERS = ("both",) + OPERATORS
+
+# Independence disclaimer shown in the site footer (base.html) and on the
+# landing page. One copy, exposed to templates as the app_disclaimer global.
+APP_DISCLAIMER = (
+    "Halte is an independent app, not affiliated with the City of Cape Town, "
+    "MyCiTi, the University of Cape Town, the Cape Peninsula University of "
+    "Technology (CPUT) or PRASA (Metrorail)."
+)
