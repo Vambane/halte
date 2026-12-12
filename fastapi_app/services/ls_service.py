@@ -9,6 +9,7 @@ import os
 import threading
 from typing import Optional, Tuple
 
+import duckdb
 import requests
 from cachetools import TTLCache, cached
 
@@ -167,3 +168,34 @@ def stage_display_info(stage: int, source: str) -> dict:
         "label": f"Stage {stage}",
         "css_class": f"stage-{stage}",
     }
+
+
+# Set once the first lookup finds stops.ls_block missing, so the warning is
+# logged once per process instead of once per request.
+_ls_block_missing_logged = threading.Event()
+
+
+def stop_ls_block(conn, stop_name: Optional[str]) -> Optional[int]:
+    """Load shedding block (1..16) for *stop_name*, or None.
+
+    Returns None when the stop has no block or when the snapshot carries no
+    ``ls_block`` column (built without the CCT areas file). The missing
+    column is reported once at WARNING, not on every request.
+    """
+    if not stop_name:
+        return None
+    try:
+        row = conn.execute(
+            "SELECT ls_block FROM stops WHERE stop_name = ? AND ls_block IS NOT NULL LIMIT 1",
+            [stop_name],
+        ).fetchone()
+    except duckdb.BinderException:
+        if not _ls_block_missing_logged.is_set():
+            _ls_block_missing_logged.set()
+            logger.warning(
+                "stops.ls_block is missing from the database; per-stop load "
+                "shedding windows are off until the snapshot is rebuilt with "
+                "etl/build_stop_blocks.py (see LOAD_SHEDDING_BLOCKS.md)."
+            )
+        return None
+    return int(row[0]) if row and row[0] else None

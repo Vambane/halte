@@ -15,7 +15,11 @@ from disruption import assess_connection
 from fastapi_app.config import OPERATOR_FILTERS, settings
 from fastapi_app.dependencies import get_connection
 from fastapi_app.services.journey_page import journey_href_direct, journey_href_transfer
-from fastapi_app.services.ls_service import get_effective_stage, stage_display_info
+from fastapi_app.services.ls_service import (
+    get_effective_stage,
+    stage_display_info,
+    stop_ls_block,
+)
 from fastapi_app.services.metrorail_notes import metrorail_notice, serves_rail
 from fastapi_app.services.service_day import (
     DAY_LABELS,
@@ -125,7 +129,7 @@ def search_page(
     to_stop: Optional[str] = None,
     day_type: Optional[str] = None,
     search_date: Optional[str] = None,  # Format: YYYY-MM-DD
-    operator: Optional[str] = None,     # 'both' | 'myciti' | 'uct' | 'metrorail'
+    operator: Optional[str] = None,     # 'both' | 'myciti' | 'uct' | 'metrorail' | 'cput'
     when: Optional[str] = None,         # 'now' | 'depart' | 'arrive'
     at: Optional[str] = None,           # HH:MM, with when=depart|arrive
     conn: duckdb.DuckDBPyConnection = Depends(get_connection)
@@ -149,8 +153,13 @@ def search_page(
     stage, stage_source = get_effective_stage()
     ls_stage = stage_display_info(stage, stage_source)
 
+    # Validate operator filter first (default: every network), so an unknown
+    # value never reaches the stop-list query and empties the dropdown.
+    if operator not in OPERATOR_FILTERS:
+        operator = "both"
+
     # Get all stops for dropdown, filtered by operator when specified
-    if operator and operator != "both":
+    if operator != "both":
         stops_query = "SELECT DISTINCT stop_name FROM stops WHERE operator = ? ORDER BY stop_name"
         all_stops = [row[0] for row in conn.execute(stops_query, [operator]).fetchall()]
     else:
@@ -177,10 +186,6 @@ def search_page(
     # Validate day type
     if day_type not in ["weekday", "saturday", "sunday"]:
         day_type = "weekday"
-
-    # Validate operator filter (default: show both networks)
-    if operator not in OPERATOR_FILTERS:
-        operator = "both"
 
     # Leave now, depart at, or arrive by (bad input falls back to now)
     window = parse_window(when, at)
@@ -258,26 +263,9 @@ def search_page(
             "Journey search: %r → %r, %r, %s", from_stop, to_stop, day_type, time_context
         )
 
-        # Get block numbers for load shedding assessment (if available in DB)
-        from_block = None
-        to_block = None
-        try:
-            from_block_result = conn.execute(
-                "SELECT ls_block FROM stops WHERE stop_name = ? LIMIT 1", [from_stop]
-            ).fetchone()
-            from_block = (
-                from_block_result[0] if from_block_result and from_block_result[0] else None
-            )
-
-            to_block_result = conn.execute(
-                "SELECT ls_block FROM stops WHERE stop_name = ? LIMIT 1", [to_stop]
-            ).fetchone()
-            to_block = to_block_result[0] if to_block_result and to_block_result[0] else None
-        except Exception as e:
-            # ls_block column doesn't exist - continue without block info
-            logger.debug(f"Load shedding blocks not available: {e}")
-            from_block = None
-            to_block = None
+        # Block numbers for load shedding assessment (None when not mapped)
+        from_block = stop_ls_block(conn, from_stop)
+        to_block = stop_ls_block(conn, to_stop)
 
         # Search for direct connections (scoped to selected operator)
         direct_df = _without_expired_direct(

@@ -188,6 +188,7 @@ def build(db_path: Path = DB_PATH, areas_path: Path = AREAS_PATH) -> int:
         )
         con.execute("DELETE FROM stop_blocks")  # full refresh, idempotent
         con.executemany("INSERT INTO stop_blocks VALUES (?, ?)", rows)
+        apply_blocks(con)
 
         snapshot_dir = db_path.parent / "snapshot"
         snapshot_dir.mkdir(parents=True, exist_ok=True)
@@ -205,6 +206,30 @@ def build(db_path: Path = DB_PATH, areas_path: Path = AREAS_PATH) -> int:
         mapped, n_no_coords, n_outside,
     )
     return mapped
+
+
+def apply_blocks(con: duckdb.DuckDBPyConnection) -> int:
+    """Copy stop_blocks onto stops.ls_block, the column the app reads.
+
+    Adds the column when it is missing. Does nothing when the database has
+    no stops table (the polygon tests use a departures-only database) or no
+    stop_blocks table yet. Safe to rerun after every timetable load: a load
+    replaces an operator's stops rows, which drops their ls_block values.
+
+    Returns:
+        Number of stops rows that now carry a block.
+    """
+    tables = {row[0] for row in con.execute("SHOW TABLES").fetchall()}
+    if not {"stops", "stop_blocks"} <= tables:
+        return 0
+    con.execute("ALTER TABLE stops ADD COLUMN IF NOT EXISTS ls_block INTEGER")
+    con.execute(
+        "UPDATE stops SET ls_block = sb.block FROM stop_blocks sb "
+        "WHERE stops.stop_name = sb.stop_name"
+    )
+    return con.execute(
+        "SELECT COUNT(*) FROM stops WHERE ls_block IS NOT NULL"
+    ).fetchone()[0]
 
 
 # ---------------------------------------------------------------------------

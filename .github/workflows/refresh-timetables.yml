@@ -44,6 +44,37 @@ jobs:
       # time, so start from the committed data rather than an empty file.
       run: |
         python -c "from fastapi_app.dependencies import _ensure_database; _ensure_database()"
+    - name: Fetch the load-shedding areas file
+      # etl/build_stop_blocks.py maps stops to CCT load-shedding blocks from
+      # this polygon layer ("Loadshedding Blocks", layer 138 of the City's
+      # Open_Data_Service map server). The file is used only when its SHA-256
+      # matches the pinned value. Without a pin, or when the City changes the
+      # layer, the step warns, prints the new hash for review, and the ETL
+      # keeps the blocks already in the snapshot.
+      env:
+        LS_AREAS_URL: "https://citymaps.capetown.gov.za/agsext/rest/services/Theme_Based/Open_Data_Service/MapServer/138/query?where=1%3D1&outFields=*&outSR=4326&f=geojson"
+        # Pin after checking the file once: paste the hash this step prints.
+        LS_AREAS_SHA256: ""
+      run: |
+        target=data/cct_loadshedding_areas.geojson
+        tmp="$RUNNER_TEMP/ls_areas.geojson"
+        if ! curl -fsSL --retry 3 --max-time 120 -o "$tmp" "$LS_AREAS_URL"; then
+          echo "::warning::Could not download the load-shedding areas; keeping existing stop blocks."
+          exit 0
+        fi
+        got=$(sha256sum "$tmp" | cut -d' ' -f1)
+        if [ -z "$LS_AREAS_SHA256" ] || [ "$got" != "$LS_AREAS_SHA256" ]; then
+          echo "::warning::Load-shedding areas not used: SHA-256 $got does not match the pinned value."
+          {
+            echo "### Load-shedding areas not used"
+            echo "Downloaded file SHA-256: \`$got\`"
+            echo "Pinned value: \`${LS_AREAS_SHA256:-none}\`"
+            echo "Check the file, then set LS_AREAS_SHA256 in this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        mv "$tmp" "$target"
+        echo "Load-shedding areas verified ($got)."
     - name: Scrape and load every network
       run: python run_etl.py --all
     - name: Refuse a snapshot that lost routes or departures

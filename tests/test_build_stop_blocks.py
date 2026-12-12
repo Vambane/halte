@@ -13,7 +13,7 @@ import duckdb
 import pytest
 
 import system_map
-from etl.build_stop_blocks import _detect_block_property, build
+from etl.build_stop_blocks import _detect_block_property, apply_blocks, build
 
 
 def _write_areas(path: Path, block_prop: str = "BLOCK") -> None:
@@ -166,3 +166,47 @@ def test_detect_raises_when_nothing_matches() -> None:
     ]
     with pytest.raises(ValueError, match="NAME"):
         _detect_block_property(features)
+
+
+# ---------------------------------------------------------------------------
+# apply_blocks(): stops.ls_block is what the app reads
+# ---------------------------------------------------------------------------
+
+def test_build_puts_blocks_on_stops(fixture_paths: dict) -> None:
+    """With a stops table present, build() fills stops.ls_block."""
+    con = duckdb.connect(str(fixture_paths["db"]))
+    con.execute("CREATE TABLE stops (stop_name VARCHAR, route_id VARCHAR)")
+    con.executemany(
+        "INSERT INTO stops VALUES (?, ?)",
+        [("Alpha", "R1"), ("Alpha", "R2"), ("Bravo", "R1"), ("Charlie", "R1")],
+    )
+    con.close()
+    build(fixture_paths["db"], fixture_paths["areas"])
+    con = duckdb.connect(str(fixture_paths["db"]), read_only=True)
+    rows = con.execute(
+        "SELECT stop_name, route_id, ls_block FROM stops ORDER BY 1, 2"
+    ).fetchall()
+    con.close()
+    assert rows == [
+        ("Alpha", "R1", 1), ("Alpha", "R2", 1), ("Bravo", "R1", 2), ("Charlie", "R1", None),
+    ]
+
+
+def test_apply_blocks_restores_blocks_after_a_reload() -> None:
+    """A timetable load replaces stops rows; apply_blocks puts blocks back."""
+    con = duckdb.connect()
+    con.execute("CREATE TABLE stops (stop_name VARCHAR)")
+    con.execute("INSERT INTO stops VALUES ('Alpha'), ('Bravo')")
+    con.execute("CREATE TABLE stop_blocks (stop_name VARCHAR, block INTEGER)")
+    con.execute("INSERT INTO stop_blocks VALUES ('Alpha', 7)")
+    assert apply_blocks(con) == 1
+    assert con.execute("SELECT ls_block FROM stops ORDER BY stop_name").fetchall() == [
+        (7,), (None,),
+    ]
+    con.close()
+
+
+def test_apply_blocks_without_tables_is_a_no_op() -> None:
+    con = duckdb.connect()
+    assert apply_blocks(con) == 0
+    con.close()

@@ -27,7 +27,7 @@ def network_data(
     Get network graph data for the system map.
 
     Args:
-        operator: 'both', 'myciti', 'uct' or 'metrorail' — filter to one network.
+        operator: 'both', 'myciti', 'uct', 'metrorail' or 'cput' — filter to one network.
 
     Returns:
         Dict containing nodes, links, routes, and paths for Leaflet rendering
@@ -56,7 +56,7 @@ def list_stops(
     Get list of all stops for autocomplete/dropdown.
 
     Args:
-        operator: 'both', 'myciti', 'uct' or 'metrorail' — filter to one network.
+        operator: 'both', 'myciti', 'uct', 'metrorail' or 'cput' — filter to one network.
 
     Returns:
         Dict with stops list

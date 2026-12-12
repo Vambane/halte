@@ -20,6 +20,8 @@ import logging
 import sys
 from pathlib import Path
 
+import duckdb
+
 # Make the project root importable before the etl imports
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -128,6 +130,39 @@ def _run_metrorail(db_path: Path, offline: bool = False) -> None:
     load(data, db_path, operator="metrorail")
 
 
+def _refresh_stop_blocks(db_path: Path) -> None:
+    """Put load shedding blocks on stops.ls_block, then re-export the snapshot.
+
+    Runs after the timetable loads, so the exported stops.parquet carries
+    ls_block. With the CCT polygon file present the block mapping is rebuilt;
+    without it the blocks already in the database (stop_blocks) are applied
+    again, because a load replaces an operator's stops rows.
+    """
+    # pylint: disable-next=import-outside-toplevel
+    from etl.build_stop_blocks import AREAS_PATH, apply_blocks, build
+    from etl.load_db import export_snapshot  # pylint: disable=import-outside-toplevel
+
+    if not db_path.exists():
+        return
+    if AREAS_PATH.exists():
+        build(db_path)
+    else:
+        log.warning(
+            "%s not found: reusing the stop blocks already in the database. "
+            "See etl/build_stop_blocks.py for the source.", AREAS_PATH.name,
+        )
+    con = duckdb.connect(str(db_path))
+    try:
+        with_block = apply_blocks(con)
+        if with_block:
+            log.info("stops.ls_block set on %d stop rows.", with_block)
+        else:
+            log.warning("No stop blocks available; stops.parquet has no ls_block values.")
+        export_snapshot(con, db_path)
+    finally:
+        con.close()
+
+
 def main() -> None:
     """Parse args and run the ETL pipeline."""
     parser = argparse.ArgumentParser(
@@ -192,16 +227,7 @@ def main() -> None:
         # Default: MyCiTi only (backwards compatible)
         _run_myciti(db_path)
 
-    # Optional: map stops to load shedding blocks — needs the CCT
-    # polygon layer, which is downloaded separately; skip cleanly otherwise.
-    from etl.build_stop_blocks import AREAS_PATH, build  # pylint: disable=import-outside-toplevel
-    if AREAS_PATH.exists():
-        build(db_path)
-    else:
-        log.info(
-            "Stop blocks skipped: %s not found; see etl/build_stop_blocks.py "
-            "for download instructions.", AREAS_PATH.name,
-        )
+    _refresh_stop_blocks(db_path)
 
     # Print summary
     inspect(db_path)

@@ -1,5 +1,24 @@
 # Load Shedding Block Configuration
 
+## How blocks reach production
+
+1. The weekly refresh workflow downloads the City's "Loadshedding Blocks"
+   layer to `data/cct_loadshedding_areas.geojson` and uses it only when its
+   SHA-256 matches `LS_AREAS_SHA256` in
+   `.github/workflows/refresh-timetables.yml`. Until that value is pinned,
+   the workflow prints the hash in its run summary and skips the file.
+2. `run_etl.py` runs after every load: with the areas file it rebuilds
+   `stop_blocks` (etl/build_stop_blocks.py); without it, it reuses the
+   blocks already in the database. Either way it copies them onto
+   `stops.ls_block` and re-exports the snapshot, so `stops.parquet`
+   carries the column the app reads.
+3. When `stops.ls_block` is missing the app logs one WARNING at the first
+   lookup and runs without per-stop windows.
+4. `tests/test_snapshot_contract.py` requires most MyCiTi stops to have a
+   block once blocks have been built.
+
+The sections below are the original notes.
+
 ## Current Status
 
 ✅ **Load shedding integration is working** but in **degraded mode**:
