@@ -19,6 +19,7 @@ router = APIRouter()
 
 _GENERIC_BAD = "That journey link is invalid or incomplete."
 _GENERIC_MISS = "We could not rebuild that journey from the timetable."
+_GENERIC_ERROR = "Something went wrong loading that journey. Please try again."
 
 
 @router.get("/journey", response_class=HTMLResponse)
@@ -79,10 +80,10 @@ def journey_page(
         return templates.TemplateResponse(
             request=request,
             name="pages/journey.html",
-            status_code=400,
+            status_code=500,
             context={
                 "page": "journey",
-                "error": _GENERIC_BAD,
+                "error": _GENERIC_ERROR,
                 "journey": None,
                 "ls_stage": ls_stage,
                 **trust,

@@ -127,6 +127,52 @@ def _merge_boards(earlier: tuple[list, dict], later: tuple[list, dict]) -> tuple
     return routes, departures
 
 
+STOP_ERROR = "Something went wrong loading this stop. Please try again."
+STOP_UNKNOWN = "We could not find a stop with that name."
+
+
+def _stop_exists(conn: duckdb.DuckDBPyConnection, stop_name: str) -> bool:
+    """True when any network lists the stop or has departures from it."""
+    return conn.execute(
+        "SELECT 1 FROM stops WHERE stop_name = ? "
+        "UNION ALL SELECT 1 FROM departures WHERE stop_name = ? LIMIT 1",
+        [stop_name, stop_name],
+    ).fetchone() is not None
+
+
+def _stop_error_page(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    request: Request,
+    conn: duckdb.DuckDBPyConnection,
+    stop_name: str,
+    day_type: Optional[str],
+    operator: Optional[str],
+    message: str,
+    status_code: int,
+):
+    """The stop page with a fixed message and no departures."""
+    try:
+        stage, stage_source = get_effective_stage()
+        ls_stage = stage_display_info(stage, stage_source)
+    except Exception:  # never let the badge break the error page
+        ls_stage = None
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="pages/stop.html",
+        status_code=status_code,
+        context={
+            "page": "stop",
+            "stop_name": stop_name,
+            "day_type": day_type or "weekday",
+            "operator": operator or "both",
+            "routes": [],
+            "departures": {},
+            "error": message,
+            "ls_stage": ls_stage,
+            **trust_context(conn),
+        },
+    )
+
+
 @router.get("/stop/{stop_name}", response_class=HTMLResponse)
 # One handler builds the whole departure board; splitting it is tracked as a refactor.
 # pylint: disable-next=too-many-locals,too-many-branches,too-many-statements
@@ -149,6 +195,12 @@ def stop_view(
         Rendered HTML page
     """
     try:
+        if not _stop_exists(conn, stop_name):
+            logger.info("Unknown stop: %r", stop_name)
+            return _stop_error_page(
+                request, conn, stop_name, day_type, operator, STOP_UNKNOWN, 404
+            )
+
         # Determine day type
         if day_type is None:
             day_type = get_current_day_type()
@@ -290,28 +342,6 @@ def stop_view(
             }
         )
 
-    except Exception as e:
-        logger.error(f"Error in stop view: {e}", exc_info=True)
-        # Get load shedding stage even on error
-        try:
-            stage, stage_source = get_effective_stage()
-            ls_stage = stage_display_info(stage, stage_source)
-        except Exception:  # never let the badge break the error page
-            ls_stage = None
-
-        templates = request.app.state.templates
-        return templates.TemplateResponse(
-            request=request,
-            name="pages/stop.html",
-            context={
-                "page": "stop",
-                "stop_name": stop_name,
-                "day_type": day_type or "weekday",
-                "operator": operator or "both",
-                "routes": [],
-                "departures": {},
-                "error": f"Error loading stop data: {str(e)}",
-                "ls_stage": ls_stage,
-                **trust_context(conn),
-            }
-        )
+    except Exception:
+        logger.exception("Error in stop view")
+        return _stop_error_page(request, conn, stop_name, day_type, operator, STOP_ERROR, 200)

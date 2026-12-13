@@ -42,6 +42,8 @@ from halte.core.system_map import get_route_colors
 
 logger = logging.getLogger(__name__)
 
+SEARCH_ERROR = "Something went wrong searching for journeys. Please try again."
+
 router = APIRouter()
 
 
@@ -565,8 +567,8 @@ def search_page(
             }
         )
 
-    except Exception as e:
-        logger.error(f"Error in journey search: {e}", exc_info=True)
+    except Exception:
+        logger.exception("Error in journey search")
         return templates.TemplateResponse(
             request=request,
             name="pages/index.html",
@@ -580,7 +582,8 @@ def search_page(
                 "operator": operator,
                 **window_context,
                 "results": None,
-                "error": f"Error searching for journeys: {str(e)}",
+                # Fixed text: the exception (paths, SQL) stays in the log.
+                "error": SEARCH_ERROR,
                 "ls_stage": ls_stage,
                 "uct_stale_warning": uct_stale_warning,
                 "rail_notice": rail_notice,
