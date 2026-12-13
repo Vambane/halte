@@ -26,7 +26,8 @@ from .security import (
     resolve_allowed_hosts,
     security_headers,
 )
-from .services.cput_notes import DISCLAIMER_HTML as cput_disclaimer, get_route_note as cput_route_note
+from .services.cput_notes import DISCLAIMER_HTML as cput_disclaimer
+from .services.cput_notes import get_route_note as cput_route_note
 from .services.metrorail_notes import badge_label
 from .services.trust import get_scraped_at_display, get_scraped_at_raw
 from .services.uct_notes import uct_notes
