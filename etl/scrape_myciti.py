@@ -293,12 +293,13 @@ def _clean_stop_name(raw: str) -> Optional[str]:
     return name
 
 
-def _parse_timetable_table(
+def _parse_timetable_table(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     table: list[list[str]],
     route_id: str,
     day_type: str,
     direction: str,
     now: str,
+    trip_prefix: Optional[str] = None,
 ) -> tuple[list[dict], list[dict]]:
     """
     Parse a single pdfplumber table into stop and departure records.
@@ -312,6 +313,9 @@ def _parse_timetable_table(
 
     Col 0 = stop name, col 1 = optional Dep/Arr marker, remaining cols =
     one departure time per trip ('-' means the trip skips that stop).
+    Each time column is one trip: its departures share a trip_id built from
+    *trip_prefix* (default: route, day type and direction) and the column
+    index, so the journey search pairs times by trip, not by position.
     If a table arrives transposed (stop names across row 0 instead), we
     detect that by checking where the time values sit and flip it first.
 
@@ -335,6 +339,7 @@ def _parse_timetable_table(
 
     stops: list[dict] = []
     departures: list[dict] = []
+    prefix = trip_prefix or f"{route_id}-{day_type}-{direction}"
 
     for seq, row in enumerate(clean, start=1):
         if not row:
@@ -347,7 +352,10 @@ def _parse_timetable_table(
 
         # Every time-like cell in the rest of the row is one trip's
         # departure from this stop; '-' (trip skips stop) is ignored.
-        times = [t for c in row[1:] if (t := _normalise_time(c))]
+        # Keep the column index: the column is the trip.
+        times = [
+            (col, t) for col, c in enumerate(row) if col > 0 and (t := _normalise_time(c))
+        ]
         if not times:
             continue
 
@@ -362,13 +370,14 @@ def _parse_timetable_table(
             "scraped_at": now,
         })
 
-        for t in times:
+        for col, t in times:
             departures.append({
                 "route_id": route_id,
                 "stop_name": stop_name,
                 "direction": direction,
                 "day_type": day_type,
                 "departure_time": t,
+                "trip_id": f"{prefix}-c{col:02d}",
                 "scraped_at": now,
             })
 
@@ -437,9 +446,15 @@ def parse_pdf_timetable(
                             }
                         )
 
-                    for table in (tables or []):
+                    for table_no, table in enumerate(tables or [], start=1):
+                        # One trip_id per time column, unique within the PDF.
+                        prefix = (
+                            f"{route_id}-{current_day_type}-{current_direction}"
+                            f"-p{page.page_number}t{table_no}"
+                        )
                         page_stops, page_deps = _parse_timetable_table(
-                            table, route_id, current_day_type, current_direction, now
+                            table, route_id, current_day_type, current_direction, now,
+                            trip_prefix=prefix,
                         )
 
                         # De-duplicate stops (same stop repeats across day-type
