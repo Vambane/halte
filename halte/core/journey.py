@@ -21,6 +21,8 @@ timetable-based suggestions, not guaranteed connections.
 import duckdb
 import pandas as pd
 
+from .cache import per_database
+
 
 def _to_minutes(hms: str) -> int:
     """'HH:MM:SS' → minutes since midnight (supports GTFS hours ≥ 24)."""
@@ -173,6 +175,7 @@ _TRANSFER_COLUMNS = [
 ]
 
 
+@per_database
 def _load_lines(
     con: duckdb.DuckDBPyConnection, day_type: str,
     operator: str = "both",

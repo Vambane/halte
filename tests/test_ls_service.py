@@ -7,11 +7,10 @@ resolution order (manual > esp > default), and the badge color bands.
 Network access is always mocked; no test hits the real ESP API.
 """
 
+import asyncio
 from typing import Any
 
 import requests
-
-import asyncio
 
 from fastapi_app.services import ls_service as loadshedding
 from fastapi_app.services.ls_service import (
@@ -131,7 +130,7 @@ def test_requests_read_the_kept_stage_without_the_network(monkeypatch) -> None:
     """Only the refresh calls ESP; a request reads what it kept."""
     calls: list[int] = []
 
-    def _get(*args: Any, **kwargs: Any) -> _FakeResponse:
+    def _get(*_args: Any, **_kwargs: Any) -> _FakeResponse:
         calls.append(1)
         return _FakeResponse(_payload(4))
 

@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # Cache settings
     cache_ttl: int = 300  # seconds a search result is reused
 
+    # Per-IP rate limit on /search and /api/* (see fastapi_app/rate_limit.py).
+    # Requests per minute; 0 turns the limit off.
+    rate_limit_per_minute: int = 120
+
     # Timezone
     timezone: str = "Africa/Johannesburg"
 

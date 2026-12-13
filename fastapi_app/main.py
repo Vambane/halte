@@ -19,6 +19,7 @@ from halte.core.journey import clock_time
 
 from .config import settings
 from .dependencies import close_connection_pool, init_connection_pool, is_pool_ready, open_cursor
+from .rate_limit import RateLimiter, client_address, is_limited_path
 from .routes import api, journey, landing, search, stop, system_map
 from .security import (
     HSTS_VALUE,
@@ -110,6 +111,25 @@ jinja_env.globals["feedback_href"] = (
     else ""
 )
 app.state.asset_v = ASSET_V
+
+
+# Per-IP limit on /search and /api/*; on app.state so tests can swap it.
+app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
+
+
+@app.middleware("http")
+async def rate_limit(request, call_next):
+    """429 with Retry-After once an address goes over its per-minute budget."""
+    if is_limited_path(request.url.path):
+        wait = app.state.rate_limiter.check(client_address(request))
+        if wait is not None:
+            logger.info("Rate limited %s", request.url.path)
+            return PlainTextResponse(
+                "Too many requests. Please wait a moment and try again.",
+                status_code=429,
+                headers={"Retry-After": str(wait)},
+            )
+    return await call_next(request)
 
 
 @app.middleware("http")

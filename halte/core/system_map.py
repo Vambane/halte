@@ -26,6 +26,8 @@ from pathlib import Path
 
 import duckdb
 
+from .cache import per_database
+
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 CCT_STOPS_GEOJSON = DATA_DIR / "cct_stops.geojson"
 CCT_ROUTES_GEOJSON = DATA_DIR / "cct_routes.geojson"
@@ -97,6 +99,7 @@ def _route_color(  # pylint: disable=too-many-arguments,too-many-positional-argu
     return AREA_COLORS[area_i % len(AREA_COLORS)]
 
 
+@per_database
 def get_route_colors(
     con: duckdb.DuckDBPyConnection,
     operator: str = "both",
