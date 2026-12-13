@@ -1,14 +1,14 @@
 """
 test_ls_ui.py — Tests for the load shedding presentation helpers
 =================================================================
-The helpers are pure (no Streamlit), so every chip, caption, banner and
+The helpers are pure (no web framework), so every chip, caption, banner and
 chart-band decision is asserted directly. The stage 0 / feature-off path
 must always come back as None or empty so the app renders identically to
 a build without load shedding awareness.
 """
 
-from disruption import DisruptionAssessment
-from ls_ui import (
+from halte.core.disruption import DisruptionAssessment
+from halte.core.ls_ui import (
     AFFECTED_CHIP,
     adjusted_duration_text,
     connection_caption,

@@ -76,7 +76,8 @@ def _build_stops(raw: dict, scraped_at: str) -> list[dict]:
             if key in seen:
                 continue
             seen.add(key)
-            stop_id = f"cput_{route_id}_{dep['direction']}_{dep['stop_name'].lower().replace(' ', '_')}"
+            stop_slug = dep["stop_name"].lower().replace(" ", "_")
+            stop_id = f"cput_{route_id}_{dep['direction']}_{stop_slug}"
             stops.append({
                 "stop_id": stop_id[:64],
                 "stop_name": dep["stop_name"],

@@ -9,7 +9,7 @@ from fastapi_app.config import OPERATOR_FILTERS
 from fastapi_app.dependencies import get_connection
 from fastapi_app.services.stop_locations import stop_locations
 from fastapi_app.services.trip_preview import build_trip_preview
-from system_map import build_network
+from halte.core.system_map import build_network
 
 logger = logging.getLogger(__name__)
 

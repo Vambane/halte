@@ -30,15 +30,15 @@ import duckdb
 from fastapi_app.config import settings
 from fastapi_app.services.service_day import day_type_for
 from fastapi_app.services.trust import get_scraped_at_raw
-from journey import clock_time
-from journey_map import (
+from halte.core.journey import clock_time
+from halte.core.journey_map import (
     _load_route_paths,
     _load_stop_coords,
     _match_coords,
     _street_slice,
     leg_stop_sequence,
 )
-from system_map import _station_coords, get_route_colors
+from halte.core.system_map import _station_coords, get_route_colors
 
 logger = logging.getLogger(__name__)
 

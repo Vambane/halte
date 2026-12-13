@@ -1,4 +1,6 @@
 """FastAPI application entry point."""
+import asyncio
+import contextlib
 import logging
 import os
 import time
@@ -13,10 +15,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
 
-from journey import clock_time
+from halte.core.journey import clock_time
 
 from .config import settings
-from .dependencies import close_connection_pool, get_connection, init_connection_pool, is_pool_ready
+from .dependencies import close_connection_pool, init_connection_pool, is_pool_ready, open_cursor
 from .routes import api, journey, landing, search, stop, system_map
 from .security import (
     HSTS_VALUE,
@@ -26,7 +28,9 @@ from .security import (
     resolve_allowed_hosts,
     security_headers,
 )
-from .services.cput_notes import DISCLAIMER_HTML as cput_disclaimer, get_route_note as cput_route_note
+from .services.cput_notes import DISCLAIMER_HTML as cput_disclaimer
+from .services.cput_notes import get_route_note as cput_route_note
+from .services.ls_service import refresh_esp_stage_forever
 from .services.metrorail_notes import badge_label
 from .services.trust import get_scraped_at_display, get_scraped_at_raw
 from .services.uct_notes import uct_notes
@@ -48,9 +52,14 @@ async def lifespan(_app: FastAPI):
     # Startup
     logger.info("Starting Halte application...")
     init_connection_pool()
+    # Requests read the stage this task keeps fresh; none waits on ESP.
+    esp_task = asyncio.create_task(refresh_esp_stage_forever())
     yield
     # Shutdown
     logger.info("Shutting down application...")
+    esp_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await esp_task
     close_connection_pool()
 
 
@@ -194,12 +203,12 @@ async def health_check():
         return JSONResponse(status_code=503, content=body)
 
     try:
-        conn = get_connection()
-        raw = get_scraped_at_raw(conn)
-        scraped_at = raw.isoformat(sep=" ", timespec="seconds") if raw else None
-        scraped_display = get_scraped_at_display(conn)
-        # Cheap readiness probe — must not touch PDF ETL.
-        conn.execute("SELECT 1").fetchone()
+        with contextlib.closing(open_cursor()) as conn:
+            raw = get_scraped_at_raw(conn)
+            scraped_at = raw.isoformat(sep=" ", timespec="seconds") if raw else None
+            scraped_display = get_scraped_at_display(conn)
+            # Cheap readiness probe — must not touch PDF ETL.
+            conn.execute("SELECT 1").fetchone()
         if raw is None:
             status = "degraded"
     except Exception as exc:  # noqa: BLE001

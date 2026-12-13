@@ -195,9 +195,10 @@ def test_uct_banner_not_shown_on_myciti_only_searches(client):
 
 
 def test_uct_banner_still_shown_for_uct_stops_when_expired(client):
-    from fastapi_app.dependencies import get_connection
+    from fastapi_app.dependencies import open_cursor
     from fastapi_app.services.uct_validity import uct_expiry_state
 
-    _, warning = uct_expiry_state(get_connection())
+    with open_cursor() as conn:
+        _, warning = uct_expiry_state(conn)
     html = client.get("/stop/UC%20South").text
     assert ("UCT shuttle timetable expired" in html) == bool(warning)

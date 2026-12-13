@@ -46,7 +46,7 @@ def _marquee_routes(conn: duckdb.DuckDBPyConnection) -> list[str]:
 
 
 @router.get("/", response_class=HTMLResponse)
-async def landing_page(
+def landing_page(
     request: Request,
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):

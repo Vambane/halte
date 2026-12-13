@@ -2,8 +2,8 @@
 ls_ui.py — Pure presentation helpers for load shedding UI
 ==========================================================
 Turns DisruptionAssessment results and shedding windows into the strings,
-chip tuples and chart frames app.py renders. No Streamlit imports, so
-every branching decision here is testable without a Streamlit runtime.
+chip tuples and chart frames the web pages render. No web framework
+imports, so every branching decision here is testable on its own.
 
 Every helper returns None (or an empty frame) when there is nothing to
 show, so the app's stage 0 rendering stays byte-identical to a build
@@ -12,9 +12,9 @@ without load shedding awareness.
 
 import pandas as pd
 
-from disruption import DisruptionAssessment
+from .disruption import DisruptionAssessment
 
-# Amber chip matching the _chips() tuple shape in app.py: (label, bg, fg)
+# Amber chip as a (label, bg, fg) tuple
 AFFECTED_CHIP: tuple[str, str, str] = ("⚡ Stage-affected", "#fff4e0", "#b45309")
 
 MAP_BAND_COLOR = "#F59E0B"

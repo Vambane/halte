@@ -1,9 +1,9 @@
-"""FastAPI dependencies for database connections and caching."""
+"""FastAPI dependency for the read-only DuckDB connection."""
 import logging
+from collections.abc import Iterator
 from pathlib import Path
 
 import duckdb
-from cachetools import TTLCache
 from fastapi import HTTPException
 
 from etl.load_db import MIGRATIONS
@@ -12,11 +12,9 @@ from .config import settings
 
 logger = logging.getLogger(__name__)
 
-# Connection pool (list of read-only DuckDB connections)
-_connection_pool: list[duckdb.DuckDBPyConnection] = []
-
-# In-memory cache with TTL
-_cache = TTLCache(maxsize=100, ttl=settings.cache_ttl)
+# One read-only connection for the process. Requests never use it directly:
+# each gets its own cursor (see get_connection).
+_base: list[duckdb.DuckDBPyConnection] = []
 
 SNAPSHOT_DIR = Path(settings.db_path).parent / "snapshot"
 
@@ -66,67 +64,53 @@ def _ensure_database() -> None:
 
 
 def init_connection_pool() -> None:
-    """Initialize DuckDB connection pool at startup."""
+    """Build the database if needed and open the read-only base connection."""
     try:
         _ensure_database()
-        logger.info(
-            f"Initializing connection pool with {settings.connection_pool_size} connections..."
-        )
-        for _ in range(settings.connection_pool_size):
-            conn = duckdb.connect(settings.db_path, read_only=True)
-            _connection_pool.append(conn)
-        logger.info(f"Connection pool initialized with {len(_connection_pool)} connections")
+        _base.append(duckdb.connect(settings.db_path, read_only=True))
+        logger.info("Read-only database connection open")
     except Exception as e:
-        logger.error(f"Failed to initialize connection pool: {e}")
+        logger.error(f"Failed to open the database: {e}")
         raise
 
 
 def close_connection_pool() -> None:
-    """Close all connections in the pool at shutdown."""
-    logger.info("Closing connection pool...")
-    for conn in _connection_pool:
+    """Close the base connection at shutdown."""
+    for conn in _base:
         try:
             conn.close()
         except Exception as e:
             logger.warning(f"Error closing connection: {e}")
-    _connection_pool.clear()
-    logger.info("Connection pool closed")
+    _base.clear()
+    logger.info("Database connection closed")
 
 
 def is_pool_ready() -> bool:
-    """True when the read-only DuckDB pool has at least one connection."""
-    return bool(_connection_pool)
+    """True when the read-only base connection is open."""
+    return bool(_base)
 
 
-def get_connection() -> duckdb.DuckDBPyConnection:
+def open_cursor() -> duckdb.DuckDBPyConnection:
     """
-    Get a per-request cursor on the pooled read-only connection.
+    Return a new cursor on the base connection. The caller closes it.
 
-    Route handlers are plain ``def`` so FastAPI runs them in its threadpool.
-    A DuckDB connection object must not be used by two threads at once, so
-    every caller gets its own ``cursor()`` (an independent connection to the
-    same database) instead of the shared pooled object.
-
-    Returns:
-        A DuckDB cursor for this request
+    A DuckDB connection object must not be used by two threads at once, and
+    plain ``def`` handlers run in FastAPI's threadpool, so every caller gets
+    its own ``cursor()`` (an independent connection to the same database).
 
     Raises:
-        HTTPException: If connection pool is not initialized
+        HTTPException: If the base connection is not open
     """
-    if not _connection_pool:
-        logger.error("Connection pool not initialized")
-        raise HTTPException(status_code=500, detail="Database connection pool not available")
-
-    return _connection_pool[0].cursor()
-
-
-def get_cache() -> TTLCache:
-    """Get the application cache."""
-    return _cache
+    if not _base:
+        logger.error("Database connection not initialized")
+        raise HTTPException(status_code=500, detail="Database connection not available")
+    return _base[0].cursor()
 
 
-def cache_key(*args, **kwargs) -> str:
-    """Generate a cache key from function arguments."""
-    key_parts = [str(arg) for arg in args]
-    key_parts.extend(f"{k}={v}" for k, v in sorted(kwargs.items()))
-    return ":".join(key_parts)
+def get_connection() -> Iterator[duckdb.DuckDBPyConnection]:
+    """Per-request cursor, closed once the response is sent."""
+    cursor = open_cursor()
+    try:
+        yield cursor
+    finally:
+        cursor.close()

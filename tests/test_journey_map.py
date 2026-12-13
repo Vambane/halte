@@ -13,8 +13,8 @@ from pathlib import Path
 import duckdb
 import pytest
 
-import system_map
-from journey_map import _journey_map_html, build_journey_map_data, leg_stop_sequence
+from halte.core import system_map
+from halte.core.journey_map import _journey_map_html, build_journey_map_data, leg_stop_sequence
 
 COLORS = {"R1": "#111111", "R2": "#222222"}
 

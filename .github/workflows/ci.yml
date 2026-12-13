@@ -15,10 +15,6 @@ jobs:
         # The app targets Python 3.11+ (see README). Render runs 3.11, and
         # the pinned requirements need 3.11 or newer.
         python-version: ["3.11", "3.12"]
-    env:
-      # Repo-root modules (journey.py, system_map.py, ...) are plain scripts,
-      # not a package: put the root on the path for pylint and pytest alike.
-      PYTHONPATH: ${{ github.workspace }}
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python ${{ matrix.python-version }}
@@ -31,6 +27,8 @@ jobs:
         python -m pip install --upgrade pip
         # Project deps are needed so pylint can resolve imports
         pip install -r requirements.txt
+        # The ETL's own packages: tests cover the scrapers and block build.
+        pip install -r requirements-etl.txt
         pip install -r requirements-dev.txt
     - name: Install Chromium for the browser test
       # One Python version is enough to run the tap-target test in a real

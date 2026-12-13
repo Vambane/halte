@@ -1,16 +1,15 @@
 """
 Load shedding service for FastAPI.
 
-Adapted from loadshedding.py - removes Streamlit dependencies,
-uses standard caching and environment variables.
+Reads the national stage from EskomSePush with the key in ESP_API_KEY.
 """
+import asyncio
 import logging
 import os
 import threading
 from typing import Optional, Tuple
 
 import requests
-from cachetools import TTLCache, cached
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +28,14 @@ STAGE_COLORS = {
     "dark_red": ("#f3d6d6", "#8b0000"),   # stages 5+: severe
 }
 
-# Cache for ESP API calls (30 min TTL = 48 calls/day, under 50/day free tier)
-_esp_cache = TTLCache(maxsize=1, ttl=1800)
+# One ESP call every 30 minutes = 48 calls a day, under the 50/day free tier.
+REFRESH_INTERVAL_S = 1800
+
+# Last stage read from ESP (None until the first read, or when it failed).
+# Requests only read this; the background task in main.py's lifespan is the
+# only caller that touches the network, so no request waits on ESP.
+_esp_lock = threading.Lock()
+_esp: dict[str, Optional[int]] = {"stage": None}
 
 
 # ---------------------------------------------------------------------------
@@ -76,15 +81,29 @@ def _fetch_esp_stage_uncached() -> Optional[int]:
     return stage
 
 
-# Handlers run in a threadpool; cachetools caches are not thread-safe alone.
-@cached(_esp_cache, lock=threading.Lock())
-def fetch_esp_stage() -> Optional[int]:
-    """
-    Cached wrapper around the ESP stage fetch.
+def refresh_esp_stage() -> Optional[int]:
+    """Read the stage from ESP now and keep it for requests. Blocking."""
+    stage = _fetch_esp_stage_uncached()
+    with _esp_lock:
+        _esp["stage"] = stage
+    return stage
 
-    Cache TTL is 30 minutes to stay under API rate limits.
+
+def fetch_esp_stage() -> Optional[int]:
+    """Return the last stage read from ESP, without touching the network."""
+    with _esp_lock:
+        return _esp["stage"]
+
+
+async def refresh_esp_stage_forever(interval_s: float = REFRESH_INTERVAL_S) -> None:
+    """Background task: refresh the ESP stage now and then every interval.
+
+    Each read runs in a worker thread so the event loop never blocks on the
+    network. Cancelled at shutdown.
     """
-    return _fetch_esp_stage_uncached()
+    while True:
+        await asyncio.to_thread(refresh_esp_stage)
+        await asyncio.sleep(interval_s)
 
 
 # ---------------------------------------------------------------------------

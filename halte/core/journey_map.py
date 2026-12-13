@@ -24,12 +24,11 @@ import logging
 import math
 
 import duckdb
-import streamlit.components.v1 as components
 
-from journey import clock_time
+from .journey import clock_time
 # Deliberately shared internals: the journey map must place stops exactly
 # where the system map places them, and draw the same street geometries.
-from system_map import _load_route_paths, _load_stop_coords, _match_coords
+from .system_map import _load_route_paths, _load_stop_coords, _match_coords
 
 log = logging.getLogger(__name__)
 
@@ -251,7 +250,7 @@ def build_journey_map_data(
         colors: route_id to hex color map (from the system map network).
 
     Returns:
-        {"legs": [...], "markers": [...]} for render_journey_map, or None
+        {"legs": [...], "markers": [...]} for the map page, or None
         when no leg has two locatable points (nothing worth drawing).
     """
     sequences = [
@@ -339,8 +338,3 @@ def _journey_map_html(data: dict) -> str:
         .replace("__TILES__", _TILE_URL)
         .replace("__ATTR__", _ATTRIBUTION)
     )
-
-
-def render_journey_map(data: dict, height: int = 340) -> None:
-    """Render the itinerary map as an embedded Leaflet component."""
-    components.html(_journey_map_html(data), height=height)

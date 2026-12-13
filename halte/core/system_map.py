@@ -12,11 +12,9 @@ Data sources:
   - Street-accurate route lines: the city's "MyCiTi Bus Routes" layer
     (data/cct_routes.geojson), keyed by route number.
 
-Rendered by a Leaflet Streamlit custom component (map_component/index.html)
-with a toggle between square-ish schematic lines (45°/90° bends, like the
-official printed map) and the exact street-following geometries. Clicking
-a stop returns its name to Python via the component protocol — sandboxed
-iframes cannot navigate the parent page, so URL tricks do not work.
+The web app draws the result with Leaflet (fastapi_app/static/map/) with a
+toggle between square-ish schematic lines (45°/90° bends, like the official
+printed map) and the exact street-following geometries.
 """
 
 import csv
@@ -25,12 +23,10 @@ import re
 from collections import defaultdict
 from difflib import get_close_matches
 from pathlib import Path
-from typing import Optional
 
 import duckdb
-import streamlit.components.v1 as components
 
-DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 CCT_STOPS_GEOJSON = DATA_DIR / "cct_stops.geojson"
 CCT_ROUTES_GEOJSON = DATA_DIR / "cct_routes.geojson"
 # Station coordinates written by etl/scrape_metrorail.py.
@@ -82,8 +78,11 @@ RAIL_COLORS = {
 RAIL_FALLBACK = "#5B2C83"
 
 
-def _route_color(route_id: str, trunk_i: int, direct_i: int,
-                 area_i: int, uct_i: int = 0, cput_i: int = 0) -> str:
+# One counter per palette keeps each category's colours apart.
+def _route_color(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    route_id: str, trunk_i: int, direct_i: int,
+    area_i: int, uct_i: int = 0, cput_i: int = 0,
+) -> str:
     """Pick a color from the palette matching the route's category."""
     if route_id.startswith("MR-"):
         return RAIL_COLORS.get(route_id, RAIL_FALLBACK)
@@ -433,24 +432,3 @@ def build_network(
         "paths": paths,
         "coverage": {"located": len(geo), "total": len(all_stop_names)},
     }
-
-
-# ---------------------------------------------------------------------------
-# Component wrapper
-# ---------------------------------------------------------------------------
-
-def render_system_map(graph: dict) -> Optional[str]:
-    """
-    Render the interactive system map and return the clicked stop name.
-
-    Returns None until the user clicks a stop; after a click, every rerun
-    returns the same stop name until a different stop is clicked — callers
-    must track the last handled value to avoid re-triggering. The Streamlit
-    component is loaded lazily so the FastAPI app can reuse build_network
-    without initializing Streamlit.
-    """
-    map_component = components.declare_component(
-        "myciti_system_map",
-        path=str(Path(__file__).parent / "map_component"),
-    )
-    return map_component(graph=graph, key="system_map", default=None)

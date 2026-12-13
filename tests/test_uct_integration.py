@@ -22,8 +22,8 @@ from etl.scrape_uct import (
     _normalise_time,
     _parse_validity_dates,
 )
-from journey import find_connections, find_transfer_connections
-from system_map import UCT_COLORS, _route_category, _route_color, get_route_colors
+from halte.core.journey import find_connections, find_transfer_connections
+from halte.core.system_map import UCT_COLORS, _route_category, _route_color, get_route_colors
 
 # ---------------------------------------------------------------------------
 # Fixtures: in-memory DuckDB with operator column

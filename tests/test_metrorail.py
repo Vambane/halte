@@ -17,8 +17,8 @@ import pytest
 import etl.scrape_metrorail as mr
 from etl.load_db import load
 from fastapi_app.services.metrorail_notes import badge_label, metrorail_notice, serves_rail
-from journey import find_connections, find_transfer_connections
-from system_map import _route_category, _route_color
+from halte.core.journey import find_connections, find_transfer_connections
+from halte.core.system_map import _route_category, _route_color
 
 
 def _row(station, coords=None, **times):

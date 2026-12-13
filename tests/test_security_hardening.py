@@ -205,22 +205,32 @@ def test_network_error_does_not_leak_exception_text(client, monkeypatch):
 
 
 def test_db_handlers_run_in_threadpool():
-    from fastapi_app.routes import api, journey, search, stop
+    from fastapi_app.routes import api, journey, landing, search, stop, system_map
 
     for handler in (
         search.search_page, stop.stop_view, journey.journey_page,
         api.network_data, api.trip_preview, api.list_stops, api.stop_locations_api,
+        landing.landing_page, system_map.map_page,
     ):
         assert not inspect.iscoroutinefunction(handler), handler.__name__
 
 
 def test_each_request_gets_its_own_cursor(client):  # pylint: disable=unused-argument
-    from fastapi_app.dependencies import _connection_pool, get_connection
+    import duckdb
 
-    a, b = get_connection(), get_connection()
+    from fastapi_app.dependencies import _base, get_connection
+
+    first, second = get_connection(), get_connection()
+    a, b = next(first), next(second)
     assert a is not b
-    assert a is not _connection_pool[0]
+    assert a is not _base[0]
     assert a.execute("SELECT 1").fetchone() == (1,)
+    # The dependency closes its cursor once the request is done.
+    for gen in (first, second):
+        with pytest.raises(StopIteration):
+            next(gen)
+    with pytest.raises(duckdb.ConnectionException):
+        a.execute("SELECT 1")
 
 
 def test_concurrent_searches_both_succeed(client):

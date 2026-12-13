@@ -29,8 +29,7 @@ class Settings(BaseSettings):
     db_path: str = str(Path(__file__).parent.parent / "data" / "myciti.duckdb")
 
     # Cache settings
-    cache_ttl: int = 300  # 5 minutes default TTL
-    connection_pool_size: int = 5
+    cache_ttl: int = 300  # seconds a search result is reused
 
     # Timezone
     timezone: str = "Africa/Johannesburg"
