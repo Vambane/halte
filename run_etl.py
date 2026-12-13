@@ -34,7 +34,7 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 
-def _run_myciti(db_path: Path) -> None:
+def _run_myciti(db_path: Path) -> bool:
     """Scrape and load MyCiTi timetables."""
     from etl.scrape_myciti import (  # pylint: disable=import-outside-toplevel
         scrape_all as scrape_myciti,
@@ -52,12 +52,13 @@ def _run_myciti(db_path: Path) -> None:
             "  • The website structure may have changed — update selectors in "
             "etl/scrape_myciti.py."
         )
-        return
+        return False
 
     load(data, db_path, operator="myciti")
+    return True
 
 
-def _run_uct(db_path: Path, offline: bool = False) -> None:
+def _run_uct(db_path: Path, offline: bool = False) -> bool:
     """Scrape and load UCT shuttle timetables."""
     from etl.scrape_uct import scrape_all as scrape_uct  # pylint: disable=import-outside-toplevel
 
@@ -74,15 +75,16 @@ def _run_uct(db_path: Path, offline: bool = False) -> None:
             "  • Check your internet connection, or use --offline.\n"
             "  • If uct.ac.za is blocked, save HTML/PDFs to data/uct_raw/ first."
         )
-        return
+        return False
 
     load(data, db_path, operator="uct")
 
     if inconsistencies:
         log.info(f"UCT data inconsistencies logged: {len(inconsistencies)}")
+    return True
 
 
-def _run_cput(db_path: Path) -> None:
+def _run_cput(db_path: Path) -> bool:
     """Load CPUT shuttle timetables from static JSON (data/cput_timetables.json)."""
     from etl.scrape_cput import scrape_all as scrape_cput  # pylint: disable=import-outside-toplevel
 
@@ -97,15 +99,16 @@ def _run_cput(db_path: Path) -> None:
             "CPUT load returned no data.\n"
             "  • Check that data/cput_timetables.json exists and is valid JSON."
         )
-        return
+        return False
 
     load(data, db_path, operator="cput")
 
     if inconsistencies:
         log.info(f"CPUT data inconsistencies logged: {len(inconsistencies)}")
+    return True
 
 
-def _run_metrorail(db_path: Path, offline: bool = False) -> None:
+def _run_metrorail(db_path: Path, offline: bool = False) -> bool:
     """Load Metrorail Western Cape timetables (see etl/scrape_metrorail.py)."""
     from etl.scrape_metrorail import (  # pylint: disable=import-outside-toplevel
         scrape_all as scrape_metrorail,
@@ -121,11 +124,12 @@ def _run_metrorail(db_path: Path, offline: bool = False) -> None:
             "  • re-run with --offline once data/metrorail_raw/ has a cached export.",
             exc,
         )
-        return
+        return False
     if not data["departures"]:
         log.error("Metrorail export contained no departures; nothing loaded.")
-        return
+        return False
     load(data, db_path, operator="metrorail")
+    return True
 
 
 def main() -> None:
@@ -178,19 +182,21 @@ def main() -> None:
 
     # Determine which operators to run
     if args.run_all:
-        _run_myciti(db_path)
-        _run_uct(db_path, offline=args.offline)
-        _run_metrorail(db_path, offline=args.offline)
-        _run_cput(db_path)
+        results = [
+            _run_myciti(db_path),
+            _run_uct(db_path, offline=args.offline),
+            _run_metrorail(db_path, offline=args.offline),
+            _run_cput(db_path),
+        ]
     elif args.metrorail:
-        _run_metrorail(db_path, offline=args.offline)
+        results = [_run_metrorail(db_path, offline=args.offline)]
     elif args.uct:
-        _run_uct(db_path, offline=args.offline)
+        results = [_run_uct(db_path, offline=args.offline)]
     elif args.cput:
-        _run_cput(db_path)
+        results = [_run_cput(db_path)]
     else:
         # Default: MyCiTi only (backwards compatible)
-        _run_myciti(db_path)
+        results = [_run_myciti(db_path)]
 
     # Optional: map stops to load shedding blocks — needs the CCT
     # polygon layer, which is downloaded separately; skip cleanly otherwise.
@@ -207,6 +213,11 @@ def main() -> None:
     inspect(db_path)
 
     log.info("ETL pipeline finished.")
+    if not all(results):
+        # A network that scraped nothing leaves its old rows in place; say so
+        # with the exit status, so the refresh workflow can refuse it.
+        log.error("At least one network loaded no data; see the errors above.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

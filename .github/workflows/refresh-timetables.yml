@@ -1,13 +1,22 @@
 name: Refresh timetables
 
 # Every Monday 03:00 Cape Town time (01:00 UTC), and on demand from the
-# Actions tab. Scrapes MyCiTi, UCT and Metrorail, checks nothing went
-# missing, runs the tests on the new data, and opens a pull request with
-# the new snapshot. Merging the PR deploys it (Render auto-deploys main).
+# Actions tab. Refreshes each network on its own (tools/refresh_networks.py):
+# scrape, load and check one network at a time, keep the ones that pass and
+# leave the previous data for the rest. Then runs the tests on the new data
+# and opens a pull request listing what was updated and what was refused.
+# Merging the PR deploys it (Render auto-deploys main).
 on:
   schedule:
     - cron: "0 1 * * 1"
   workflow_dispatch:
+    inputs:
+      allow_loss:
+        description: >-
+          Networks allowed a smaller timetable this run (space-separated,
+          e.g. "uct" for a vacation timetable)
+        required: false
+        default: ""
 
 # Needs to push a branch and open a PR. Also needs the repository setting
 # Settings -> Actions -> General -> "Allow GitHub Actions to create and
@@ -27,8 +36,8 @@ jobs:
     env:
       PYTHONPATH: ${{ github.workspace }}
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.11"
         cache: pip
@@ -44,10 +53,24 @@ jobs:
       # time, so start from the committed data rather than an empty file.
       run: |
         python -c "from fastapi_app.dependencies import _ensure_database; _ensure_database()"
-    - name: Scrape and load every network
-      run: python run_etl.py --all
-    - name: Refuse a snapshot that lost routes or departures
-      run: python tools/check_snapshot.py "$RUNNER_TEMP/snapshot-before" data/snapshot
+    - name: Refresh each network on its own
+      id: refresh
+      env:
+        ALLOW_LOSS: ${{ inputs.allow_loss }}
+      run: |
+        flags=()
+        for op in $ALLOW_LOSS; do flags+=(--allow-loss "$op"); done
+        python tools/refresh_networks.py "$RUNNER_TEMP/snapshot-before" \
+          --report "$RUNNER_TEMP/refresh-report.md" --work "$RUNNER_TEMP/refresh" \
+          "${flags[@]}"
+        {
+          echo "### Timetable refresh"
+          cat "$RUNNER_TEMP/refresh-report.md"
+        } >> "$GITHUB_STEP_SUMMARY"
+        refused=$(grep -m1 '^refused=' "$GITHUB_OUTPUT" | cut -d= -f2 || true)
+        if [ -n "$refused" ]; then
+          echo "::warning::Refused this run (previous data kept): $refused"
+        fi
     - name: Run the tests on the new data
       run: pytest -q
     - name: Open a pull request
@@ -56,6 +79,10 @@ jobs:
       run: |
         if git diff --quiet -- data/snapshot; then
           echo "Snapshot unchanged; nothing to propose."
+          if [ -z "${{ steps.refresh.outputs.accepted }}" ]; then
+            echo "::error::Every network was refused: ${{ steps.refresh.outputs.refused }}"
+            exit 1
+          fi
           exit 0
         fi
         day=$(date -u +%Y-%m-%d)
@@ -66,8 +93,8 @@ jobs:
         git add data/snapshot
         git commit -m "data: refresh timetables ($day)"
         git push --force origin "$branch"
-        report=$(python tools/check_snapshot.py "$RUNNER_TEMP/snapshot-before" data/snapshot || true)
-        body=$(printf 'Weekly scrape of MyCiTi, UCT and Metrorail.\n\nRoutes and departures per network (before -> after):\n\n```\n%s\n```\n\nTests passed on the new data. Merging deploys it.' "$report")
+        report=$(cat "$RUNNER_TEMP/refresh-report.md")
+        body=$(printf 'Weekly scrape, one network at a time. Networks that failed or lost more than 10%% of routes or departures keep their previous data.\n\n%s\n\nTests passed on the new data. Merging deploys it.' "$report")
         if [ -n "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]; then
           echo "PR for $branch already open; its branch was updated."
         elif ! gh pr create --base main --head "$branch" \
