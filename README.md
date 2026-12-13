@@ -1,8 +1,8 @@
 # ⚡ Halte
 
-**Your bus, sorted.** Cape Town's MyCiTi, UCT Jammie shuttle and Metrorail timetables in one place, with no PDF reader required.
+**Your bus, sorted.** Cape Town's MyCiTi, UCT Jammie shuttle, CPUT shuttle and Metrorail timetables in one place, with no PDF reader required.
 
-> Halte is an independent app, not affiliated with the City of Cape Town, MyCiTi, the University of Cape Town or PRASA (Metrorail).
+> Halte is an independent app, not affiliated with the City of Cape Town, MyCiTi, the University of Cape Town, the Cape Peninsula University of Technology (CPUT) or PRASA (Metrorail).
 
 ---
 
@@ -36,11 +36,12 @@ It's built from the published timetables, so it's a **planning aid, not live GPS
 | ⚡ **Load-shedding awareness** | Shows the stage Halte is assuming (Stage 0 by default) and flags journeys that hit a scheduled outage window at either end. |
 | 🎓 **UCT shuttles** | The Jammie timetables live alongside MyCiTi, each route with its own validity dates. Expired ones are hidden and named in a banner, not silently shown. |
 | 🚆 **Metrorail** | All five Western Cape lines, train by train, with rail-to-rail changes (Southern to Northern via Salt River, say). Sunday and old Saturday sheets are called out, not hidden. See [`METRORAIL_INTEGRATION.md`](METRORAIL_INTEGRATION.md). |
-| 🔀 **Network toggle** | All / MyCiTi / UCT / Metrorail on every search. |
+| 🏫 **CPUT shuttles** | CPUT's campus shuttles, transcribed from the timetable CPUT published in June 2023 (scanned images, so there is no live scrape). Every CPUT result says how old the timetable is and links to CPUT's own page. |
+| 🔀 **Network toggle** | All / MyCiTi / UCT / Metrorail / CPUT on every search. |
 
 ### The look
 
-Light, minimal and at home on an iPhone: white cells on a soft grey ground, hairline separators, soft shadows and a single blue accent (`#0071E3`) for the thing to tap. Text uses the platform's own font (San Francisco on Apple devices), so no web fonts are downloaded. The whole product, landing page and app alike, shares one token file: [`fastapi_app/static/css/tokens.css`](fastapi_app/static/css/tokens.css). Every text and fill pair passes WCAG AA, and a test checks it.
+Light, minimal and at home on an iPhone: white cells on a soft grey ground, hairline separators, soft shadows and a single blue accent (`#0071E3`) for the thing to tap. Text uses the platform's own font (San Francisco on Apple devices), so no web fonts are downloaded. The two Fontshare files in `fastapi_app/static/fonts/` (Cabinet Grotesk and Satoshi) are only used by `tools/make_brand_images.py` to draw the share image and icons; no page loads them. The whole product, landing page and app alike, shares one token file: [`fastapi_app/static/css/tokens.css`](fastapi_app/static/css/tokens.css). Every text and fill pair passes WCAG AA, and a test checks it.
 
 The nitty-gritty (mobile layout rules, map marker sizes, caching, screen-reader details) lives in [`DESIGN_NOTES.md`](DESIGN_NOTES.md).
 
@@ -66,18 +67,15 @@ Open http://localhost:8000. That's it. No scraping, no API keys, no database ser
 | `/map` | Network map |
 | `/health` | Status, version, DB readiness and data timestamp |
 
-There's also the original **Streamlit** app, which still has a couple of extras (a departure timeline chart and a manual load-shedding stage picker):
-
-```bash
-streamlit run app.py
-```
-
 ## Running the tests 🧪
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements.txt -r requirements-etl.txt -r requirements-dev.txt
 pytest
+pylint $(git ls-files '*.py' ':!:tests/*')
 ```
+
+`requirements.txt` is what the site runs on, `requirements-etl.txt` adds the scraping packages (pdfplumber, BeautifulSoup, lxml, Shapely) and `requirements-dev.txt` the pinned test and lint tools. `pytest.ini` and `.pylintrc` both resolve imports from the repo root, so no `PYTHONPATH` is needed.
 
 The suite covers journey finding and transfers, load-shedding maths, UCT validity dates, the landing page's honesty rules (no "real-time", no fake stars) and brand consistency.
 
@@ -91,6 +89,7 @@ The snapshot is only as fresh as the last scrape. To refresh:
 python3 run_etl.py                  # MyCiTi (default)
 python3 run_etl.py --uct            # UCT shuttles only
 python3 run_etl.py --metrorail      # Metrorail only
+python3 run_etl.py --cput           # CPUT shuttles (from data/cput_timetables.json)
 python3 run_etl.py --all            # every operator
 python3 run_etl.py --uct --offline  # UCT from cached PDFs in data/uct_raw/
 python3 run_etl.py --metrorail --offline  # Metrorail from data/metrorail_raw/
@@ -122,15 +121,14 @@ data/myciti.duckdb  ◄── City of Cape Town open data
         │               (stop coordinates, street geometries: data/cct_*.geojson)
         ▼
 FastAPI (fastapi_app/) ── Jinja2 templates + Leaflet maps
-Streamlit (app.py)     ── Leaflet custom component (map_component/)
 ```
 
 - **`etl/scrape_myciti.py`** downloads every route's PDF and parses the tables: one row per stop, with day type and direction read from the page headers.
 - **`etl/scrape_uct.py`** finds the UCT timetable set that covers today (currently *Consolidation & Exam*, 26 Oct to 20 Nov 2026) and parses it trip by trip. Every route keeps its own validity dates.
 - **`etl/scrape_metrorail.py`** reads PRASA's Western Cape sheets as transcribed by [Next Train](https://nexttrain.co.za), merges trains printed across sheets, and splits each line into stop patterns so every existing feature pairs trains exactly. Details in [`METRORAIL_INTEGRATION.md`](METRORAIL_INTEGRATION.md).
 - **`etl/load_db.py`** loads about 168,000 departure times into DuckDB (roughly 166.5k MyCiTi, 1.5k UCT and 7.9k Metrorail). Metrorail rows also carry the train number in `trip_id`.
-- **`system_map.py`** rebuilds each route's stop order from the timetable itself (the first trip of the day visits stops in order), then matches stops by name to the city's official stops layer for coordinates. About 96% land on the map.
-- **`journey.py`** finds direct trips and connections. Transfers assume a 3 minute minimum change, cap waits at 45 minutes and try the nearest few changeover stops per line pair.
+- **`halte/core/system_map.py`** rebuilds each route's stop order from the timetable itself (the first trip of the day visits stops in order), then matches stops by name to the city's official stops layer for coordinates. About 96% land on the map.
+- **`halte/core/journey.py`** finds direct trips and connections. Transfers assume a 3 minute minimum change, cap waits at 45 minutes and try the nearest few changeover stops per line pair.
 
 ### Database schema
 
@@ -207,8 +205,8 @@ erDiagram
 
 **Which stage?** Halte resolves it in this order:
 
-1. A manual override, if one is set (the Streamlit app has a picker for "what if" checks).
-2. The live national stage from [EskomSePush](https://eskomsepush.gumroad.com/l/api), if `ESP_API_KEY` is set. It's checked every 30 minutes, which stays inside the free tier's 50 calls a day.
+1. A manual override, if code passes one to `get_effective_stage()` (no page does today).
+2. The live national stage from [EskomSePush](https://eskomsepush.gumroad.com/l/api), if `ESP_API_KEY` is set. A background task reads it at start-up and every 30 minutes after, which stays inside the free tier's 50 calls a day; pages only read the last value, so no request waits on EskomSePush.
 3. Otherwise, **Stage 0**, and the badge says so (`Stage 0 · default`).
 
 If the API falls over, the app doesn't: it quietly drops to the next option.
@@ -221,7 +219,7 @@ If the API falls over, the app doesn't: it quietly drops to the next option.
 
 Stops outside every polygon stay unmapped. Halte never guesses a block. Without the file, the step is skipped and the flags simply stay off.
 
-**What gets flagged?** [`disruption.py`](disruption.py) rebuilds the city's 16-block rotation (12 two-hourly slots a day, 2h30 outages, the published per-stage offsets). A journey is flagged when the bus is due at its origin or destination while that stop's block is off, and gets a 10 minute buffer per affected end (20 max), because the traffic lights are probably out too. It's a heuristic, not a prophecy. At Stage 0 none of this appears.
+**What gets flagged?** [`halte/core/disruption.py`](halte/core/disruption.py) rebuilds the city's 16-block rotation (12 two-hourly slots a day, 2h30 outages, the published per-stage offsets). A journey is flagged when the bus is due at its origin or destination while that stop's block is off, and gets a 10 minute buffer per affected end (20 max), because the traffic lights are probably out too. It's a heuristic, not a prophecy. At Stage 0 none of this appears.
 
 More detail: [`LOAD_SHEDDING_BLOCKS.md`](LOAD_SHEDDING_BLOCKS.md).
 
@@ -235,7 +233,7 @@ Production runs:
 uvicorn fastapi_app.main:app --host 0.0.0.0 --port $PORT
 ```
 
-On a cold start Halte rebuilds `data/myciti.duckdb` from the snapshot if it's missing. It never scrapes on boot, and a missing snapshot fails loudly rather than serving empty boards. A **Render** Blueprint (`render.yaml`) is included for a free web service; free instances nap when idle, so the first visit after a quiet spell is a bit slow. Full details in [`DEPLOYMENT.md`](DEPLOYMENT.md).
+On a cold start Halte rebuilds `data/myciti.duckdb` from the snapshot if it's missing. It never scrapes on boot, and a missing snapshot fails loudly rather than serving empty boards. The site runs on Render, configured in Render's dashboard (there is no `render.yaml`; [`DEPLOYMENT.md`](DEPLOYMENT.md) lists the live settings). `/search` and `/api/*` allow 120 requests a minute per address (`RATE_LIMIT_PER_MINUTE`, `0` turns it off).
 
 ### Security setup 🛡️
 
@@ -258,17 +256,19 @@ Check the live site any time with `tools/check_live_security.sh`.
 │   │   └── components/         # connection + transfer cards, trust strip
 │   └── static/
 │       ├── css/                # tokens.css (shared brand), base, components, landing
-│       ├── fonts/              # Cabinet Grotesk + Satoshi (WOFF2)
+│       ├── fonts/              # Cabinet Grotesk + Satoshi, for the share images only
 │       ├── js/                 # combobox, search, tabs, stop filter, journey map
 │       └── map/                # Network map page (Leaflet)
-├── journey.py                  # Connection finder (direct + transfers)
-├── journey_map.py              # Inline Leaflet map for transfer itineraries
-├── system_map.py               # Network graph + route colours
-├── disruption.py               # Load-shedding schedule model
+├── halte/core/                 # Pure logic, no web framework:
+│   ├── journey.py              #   connection finder (direct + transfers)
+│   ├── journey_map.py          #   stop sequences and map data for itineraries
+│   ├── system_map.py           #   network graph + route colours
+│   ├── disruption.py           #   load-shedding schedule model
+│   ├── ls_ui.py                #   load-shedding chips and captions
+│   └── cache.py                #   per-process caches for fixed data
 ├── etl/                        # MyCiTi + UCT scrapers, DuckDB loader, stop blocks
 ├── run_etl.py                  # One-command ETL
 ├── tools/landing_screenshot.py # Regenerates the landing page hero image
-├── app.py                      # The original Streamlit app
 ├── data/                       # Open-data GeoJSON + Parquet snapshot
 └── tests/
 ```
@@ -290,11 +290,11 @@ When in doubt, check [MyCiTi](https://www.myciti.org.za) or [UCT Transport](http
 
 ## Credits 🙏
 
-- Timetables: [MyCiTi](https://www.myciti.org.za) and [UCT Transport](https://uct.ac.za/students/services-transport-parking-uct-shuttle/route-maps-timetables)
+- Timetables: [MyCiTi](https://www.myciti.org.za), [UCT Transport](https://uct.ac.za/students/services-transport-parking-uct-shuttle/route-maps-timetables), [CPUT](https://www.cput.ac.za/student/campus-life/shuttle-services-transport) and PRASA via [Next Train](https://nexttrain.co.za)
 - Stop coordinates and route geometries: [City of Cape Town Open Data Portal](https://odp-cctegis.opendata.arcgis.com/)
 - Map tiles: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - Load-shedding stage: [EskomSePush](https://eskomsepush.gumroad.com/l/api) (optional)
-- Fonts: Cabinet Grotesk and Satoshi by [Fontshare](FONTSHARE_LICENCE.md)
+- Fonts (share images only): Cabinet Grotesk and Satoshi by [Fontshare](FONTSHARE_LICENCE.md)
 
 ## License
 

@@ -55,6 +55,6 @@ guard, every item below must be done and tested:
 - **Same generic error** for an unknown email and a wrong password ("Email or password is
   incorrect"), and the same response time for both. Password reset always says "If that
   address has an account, we've sent a link".
-- **Secrets** only in Render environment variables: never in the repo, `render.yaml`
-  values, logs or error pages. `.env` stays git-ignored and is for local use only.
+- **Secrets** only in Render environment variables: never in the repo, logs or error
+  pages. `.env` stays git-ignored and is for local use only.
 - **CSP** stays as it is: no `'unsafe-inline'` for login pages either.
