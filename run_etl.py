@@ -146,6 +146,10 @@ def main() -> None:
         help=f"Path to DuckDB file (default: {DB_PATH})",
     )
     parser.add_argument(
+        "--myciti", action="store_true",
+        help="Run MyCiTi ETL only (the default when no network flag is given).",
+    )
+    parser.add_argument(
         "--uct", action="store_true",
         help="Run UCT shuttle ETL (instead of MyCiTi).",
     )

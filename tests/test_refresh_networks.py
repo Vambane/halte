@@ -89,3 +89,16 @@ def test_report_lists_kept_and_refused():
     assert text.startswith("Updated: myciti\n")
     assert "- uct: lost more than 10%: uct routes: 15 -> 5" in text
     assert "myciti routes 40 -> 42" in text
+
+
+@pytest.mark.parametrize("operator", refresh_networks.OPERATORS)
+def test_run_etl_accepts_every_operator_flag(operator, tmp_path):
+    """The flag refresh_networks passes must parse; --inspect on a missing DB exits 1, not 2."""
+    missing = tmp_path / "missing.duckdb"
+    result = subprocess.run(
+        [refresh_networks.sys.executable, str(refresh_networks.REPO / "run_etl.py"),
+         f"--{operator}", "--inspect", "--db", str(missing)],
+        check=False, capture_output=True, text=True,
+    )
+    assert "unrecognized arguments" not in result.stderr
+    assert result.returncode == 1
