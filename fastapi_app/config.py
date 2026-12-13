@@ -29,8 +29,11 @@ class Settings(BaseSettings):
     db_path: str = str(Path(__file__).parent.parent / "data" / "myciti.duckdb")
 
     # Cache settings
-    cache_ttl: int = 300  # 5 minutes default TTL
-    connection_pool_size: int = 5
+    cache_ttl: int = 300  # seconds a search result is reused
+
+    # Per-IP rate limit on /search and /api/* (see fastapi_app/rate_limit.py).
+    # Requests per minute; 0 turns the limit off.
+    rate_limit_per_minute: int = 120
 
     # Timezone
     timezone: str = "Africa/Johannesburg"

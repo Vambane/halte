@@ -15,7 +15,7 @@ router = APIRouter()
 
 
 @router.get("/map", response_class=HTMLResponse)
-async def map_page(
+def map_page(
     request: Request,
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):

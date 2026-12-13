@@ -205,22 +205,32 @@ def test_network_error_does_not_leak_exception_text(client, monkeypatch):
 
 
 def test_db_handlers_run_in_threadpool():
-    from fastapi_app.routes import api, journey, search, stop
+    from fastapi_app.routes import api, journey, landing, search, stop, system_map
 
     for handler in (
         search.search_page, stop.stop_view, journey.journey_page,
         api.network_data, api.trip_preview, api.list_stops, api.stop_locations_api,
+        landing.landing_page, system_map.map_page,
     ):
         assert not inspect.iscoroutinefunction(handler), handler.__name__
 
 
 def test_each_request_gets_its_own_cursor(client):  # pylint: disable=unused-argument
-    from fastapi_app.dependencies import _connection_pool, get_connection
+    import duckdb
 
-    a, b = get_connection(), get_connection()
+    from fastapi_app.dependencies import _base, get_connection
+
+    first, second = get_connection(), get_connection()
+    a, b = next(first), next(second)
     assert a is not b
-    assert a is not _connection_pool[0]
+    assert a is not _base[0]
     assert a.execute("SELECT 1").fetchone() == (1,)
+    # The dependency closes its cursor once the request is done.
+    for gen in (first, second):
+        with pytest.raises(StopIteration):
+            next(gen)
+    with pytest.raises(duckdb.ConnectionException):
+        a.execute("SELECT 1")
 
 
 def test_concurrent_searches_both_succeed(client):
@@ -242,3 +252,51 @@ def test_single_stop_redirect_encodes_stop_name(client):
     )
     assert res.status_code in (302, 307)
     assert res.headers["location"].startswith("/stop/A%2FB%3Fx%3D1%23y?")
+
+
+# ---------------------------------------------------------------------------
+# Error pages: fixed text, right status
+# ---------------------------------------------------------------------------
+
+SECRET = "secret internal detail /srv/data/myciti.duckdb"
+
+
+def _boom(*_a, **_k):
+    raise RuntimeError(SECRET)
+
+
+def test_unknown_stop_is_404_with_the_stop_page(client):
+    res = client.get("/stop/No%20Such%20Stop%20Anywhere")
+    assert res.status_code == 404
+    assert "We could not find a stop with that name." in res.text
+    assert client.get("/stop/Civic%20Centre").status_code == 200
+
+
+def test_stop_error_page_hides_the_exception(client, monkeypatch, caplog):
+    import fastapi_app.routes.stop as stop_route
+
+    monkeypatch.setattr(stop_route, "uct_expiry_state", _boom)
+    res = client.get("/stop/Civic%20Centre", params={"operator": "uct"})
+    assert SECRET not in res.text
+    assert stop_route.STOP_ERROR in res.text
+    assert SECRET in caplog.text  # still logged, with the traceback
+
+
+def test_search_error_page_hides_the_exception(client, monkeypatch, caplog):
+    import fastapi_app.routes.search as search_route
+
+    monkeypatch.setattr(search_route.search_cache, "direct_connections", _boom)
+    res = client.get("/search", params={"from_stop": "Civic Centre", "to_stop": "Table View"})
+    assert SECRET not in res.text
+    assert search_route.SEARCH_ERROR in res.text
+    assert SECRET in caplog.text
+
+
+def test_unexpected_journey_error_is_500(client, monkeypatch):
+    import fastapi_app.routes.journey as journey_route
+
+    monkeypatch.setattr(journey_route, "build_journey_view", _boom)
+    res = client.get("/journey", params={"from_stop": "Civic Centre", "to_stop": "Table View"})
+    assert res.status_code == 500
+    assert SECRET not in res.text
+    assert journey_route._GENERIC_ERROR in res.text

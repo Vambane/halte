@@ -1,23 +1,28 @@
 """
-test_loadshedding.py — Tests for the load shedding stage source
-================================================================
-Covers the ESP fetch (parse, failure modes, range validation), the stage
+test_ls_service.py — Tests for the load shedding stage source
+==============================================================
+Covers the ESP fetch (parse, failure modes, range validation), the
+background refresh that keeps requests off the network, the stage
 resolution order (manual > esp > default), and the badge color bands.
 Network access is always mocked; no test hits the real ESP API.
 """
 
+import asyncio
 from typing import Any
 
 import requests
 
-import loadshedding
-from loadshedding import (
-    _STAGE_COLORS,
+from fastapi_app.services import ls_service as loadshedding
+from fastapi_app.services.ls_service import (
+    STAGE_COLORS as _STAGE_COLORS,
     _fetch_esp_stage_uncached,
     _resolve_stage,
-    _stage_color,
     fetch_esp_stage,
+    get_effective_stage,
+    refresh_esp_stage,
+    refresh_esp_stage_forever,
 )
+from fastapi_app.services.ls_service import stage_color as _stage_color
 
 
 class _FakeResponse:
@@ -121,11 +126,42 @@ def test_fetch_rejects_non_numeric_stage(monkeypatch) -> None:
     assert _fetch_esp_stage_uncached() is None
 
 
-def test_cached_wrapper_exposes_wrapped(monkeypatch) -> None:
-    """The undecorated function is reachable via __wrapped__ for testing."""
-    monkeypatch.setattr(loadshedding, "_get_api_key", lambda: None)
-    assert callable(fetch_esp_stage.__wrapped__)
-    assert fetch_esp_stage.__wrapped__() is None
+def test_requests_read_the_kept_stage_without_the_network(monkeypatch) -> None:
+    """Only the refresh calls ESP; a request reads what it kept."""
+    calls: list[int] = []
+
+    def _get(*_args: Any, **_kwargs: Any) -> _FakeResponse:
+        calls.append(1)
+        return _FakeResponse(_payload(4))
+
+    monkeypatch.setattr(loadshedding, "_get_api_key", lambda: "k")
+    monkeypatch.setattr(loadshedding.requests, "get", _get)
+    monkeypatch.setitem(loadshedding._esp, "stage", None)
+    assert get_effective_stage() == (0, "default")
+    assert not calls
+    assert refresh_esp_stage() == 4
+    assert len(calls) == 1
+    assert fetch_esp_stage() == 4
+    assert get_effective_stage() == (4, "auto")
+    assert get_effective_stage(2) == (2, "manual")
+    assert len(calls) == 1
+
+
+def test_background_refresh_reads_then_waits(monkeypatch) -> None:
+    """The lifespan task reads ESP at once, then sleeps until cancelled."""
+    reads: list[int] = []
+    monkeypatch.setattr(loadshedding, "refresh_esp_stage", lambda: reads.append(1))
+
+    async def _run() -> None:
+        task = asyncio.create_task(refresh_esp_stage_forever(interval_s=3600))
+        for _ in range(50):
+            if reads:
+                break
+            await asyncio.sleep(0.01)
+        task.cancel()
+
+    asyncio.run(_run())
+    assert reads == [1]
 
 
 # ---------------------------------------------------------------------------
@@ -139,7 +175,7 @@ def test_resolve_stage_manual_beats_esp() -> None:
 
 def test_resolve_stage_auto_uses_esp() -> None:
     """Without an override, the live ESP stage is used."""
-    assert _resolve_stage(None, 2) == (2, "esp")
+    assert _resolve_stage(None, 2) == (2, "auto")
 
 
 def test_resolve_stage_defaults_to_zero() -> None:

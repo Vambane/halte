@@ -15,8 +15,8 @@ import duckdb
 
 from fastapi_app.config import OPERATOR_FILTERS
 from fastapi_app.services.trip_preview import preview_ok_for_card
-from journey_map import leg_stop_sequence
-from system_map import get_route_colors
+from halte.core.journey_map import leg_stop_sequence
+from halte.core.system_map import get_route_colors
 
 logger = logging.getLogger(__name__)
 

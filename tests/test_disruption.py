@@ -9,7 +9,7 @@ times, boundary semantics).
 
 from datetime import date, time
 
-from disruption import (
+from halte.core.disruption import (
     MAX_BUFFER_MIN,
     PER_END_BUFFER_MIN,
     DisruptionAssessment,

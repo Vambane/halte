@@ -25,7 +25,7 @@ import fastapi_app.routes.stop as stop_route
 from etl.scrape_uct import crosses_midnight, unroll_midnight
 from fastapi_app.dependencies import get_connection
 from fastapi_app.main import app
-from journey import clock_time
+from halte.core.journey import clock_time
 
 CPT = ZoneInfo("Africa/Johannesburg")
 SNAPSHOT = Path(__file__).resolve().parents[1] / "data" / "snapshot"

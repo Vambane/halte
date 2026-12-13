@@ -156,7 +156,7 @@ The filter is applied to:
 
 ### Route colors
 
-UCT routes use a distinct navy/teal palette (`UCT_COLORS` in `system_map.py`),
+UCT routes use a distinct navy/teal palette (`UCT_COLORS` in `halte/core/system_map.py`),
 separate from MyCiTi's trunk (red), direct (blue), and area (green) palettes.
 
 ### CSS

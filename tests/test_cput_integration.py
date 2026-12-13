@@ -22,8 +22,8 @@ from etl.scrape_cput import (
     scrape_all,
 )
 from fastapi_app.services.cput_notes import DISCLAIMER_HTML, DISCLAIMER_TEXT, get_route_note
-from journey import find_connections
-from system_map import CPUT_COLORS, _route_category, _route_color, get_route_colors
+from halte.core.journey import find_connections
+from halte.core.system_map import CPUT_COLORS, _route_category, _route_color, get_route_colors
 
 # ---------------------------------------------------------------------------
 # Fixtures: in-memory DuckDB with CPUT routes
@@ -175,8 +175,18 @@ class TestBuildStops:
                 {
                     "route_id": "CPUT001",
                     "departures": [
-                        {"stop_name": "Belpark", "direction": "outbound", "day_type": "weekday", "times": ["07:00", "08:00"]},
-                        {"stop_name": "Belpark", "direction": "outbound", "day_type": "weekday", "times": ["09:00"]},
+                        {
+                            "stop_name": "Belpark",
+                            "direction": "outbound",
+                            "day_type": "weekday",
+                            "times": ["07:00", "08:00"],
+                        },
+                        {
+                            "stop_name": "Belpark",
+                            "direction": "outbound",
+                            "day_type": "weekday",
+                            "times": ["09:00"],
+                        },
                     ],
                 }
             ]
@@ -191,8 +201,18 @@ class TestBuildStops:
                 {
                     "route_id": "CPUT001",
                     "departures": [
-                        {"stop_name": "Belpark", "direction": "outbound", "day_type": "weekday", "times": ["07:00"]},
-                        {"stop_name": "Belpark", "direction": "inbound", "day_type": "weekday", "times": ["17:00"]},
+                        {
+                            "stop_name": "Belpark",
+                            "direction": "outbound",
+                            "day_type": "weekday",
+                            "times": ["07:00"],
+                        },
+                        {
+                            "stop_name": "Belpark",
+                            "direction": "inbound",
+                            "day_type": "weekday",
+                            "times": ["17:00"],
+                        },
                     ],
                 }
             ]
@@ -266,10 +286,12 @@ class TestCPUTJourneySearch:
         con = _make_cput_db()
         # Add a MyCiTi route at different stops so we have a valid A→B journey
         con.execute(
-            "INSERT INTO departures VALUES ('T01', 'outbound', 'A', 'weekday', '08:00:00', 'myciti')"
+            "INSERT INTO departures VALUES "
+            "('T01', 'outbound', 'A', 'weekday', '08:00:00', 'myciti')"
         )
         con.execute(
-            "INSERT INTO departures VALUES ('T01', 'outbound', 'B', 'weekday', '08:30:00', 'myciti')"
+            "INSERT INTO departures VALUES "
+            "('T01', 'outbound', 'B', 'weekday', '08:30:00', 'myciti')"
         )
         con.execute("INSERT INTO routes VALUES ('T01', 'T01 – Test', 'myciti')")
         df = find_connections(con, "A", "B", "weekday", operator="both")

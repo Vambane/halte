@@ -10,13 +10,12 @@ import pandas as pd
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-import ls_ui
-from disruption import assess_connection
 from fastapi_app.config import OPERATOR_FILTERS, settings
 from fastapi_app.dependencies import get_connection
 from fastapi_app.services.journey_page import journey_href_direct, journey_href_transfer
 from fastapi_app.services.ls_service import get_effective_stage, stage_display_info
 from fastapi_app.services.metrorail_notes import metrorail_notice, serves_rail
+from fastapi_app.services import search_cache
 from fastapi_app.services.service_day import (
     DAY_LABELS,
     day_type_for,
@@ -36,11 +35,14 @@ from fastapi_app.services.trip_window import (
 )
 from fastapi_app.services.trust import trust_context
 from fastapi_app.services.uct_validity import drop_expired, serves_uct, uct_expiry_state
-# Import core business logic
-from journey import _to_minutes, clock_time, find_connections, find_transfer_connections
-from system_map import get_route_colors
+from halte.core import ls_ui
+from halte.core.disruption import assess_connection
+from halte.core.journey import _to_minutes, clock_time
+from halte.core.system_map import get_route_colors
 
 logger = logging.getLogger(__name__)
+
+SEARCH_ERROR = "Something went wrong searching for journeys. Please try again."
 
 router = APIRouter()
 
@@ -84,7 +86,7 @@ def _with_overnight_carryover(  # pylint: disable=too-many-arguments,too-many-po
         return df
     y_type, y_from = carry
     y_df = _without_expired_direct(
-        find_connections(conn, from_stop, to_stop, y_type, operator), expired_uct
+        search_cache.direct_connections(conn, from_stop, to_stop, y_type, operator), expired_uct
     )
     if y_df is None or y_df.empty:
         return df
@@ -281,7 +283,8 @@ def search_page(
 
         # Search for direct connections (scoped to selected operator)
         direct_df = _without_expired_direct(
-            find_connections(conn, from_stop, to_stop, day_type, operator), expired_uct
+            search_cache.direct_connections(conn, from_stop, to_stop, day_type, operator),
+            expired_uct,
         )
         if live:
             direct_df = _with_overnight_carryover(
@@ -308,7 +311,9 @@ def search_page(
                 logger.info("No upcoming buses today, showing tomorrow's departures")
                 if tomorrow_type != day_type:
                     direct_df = _without_expired_direct(
-                        find_connections(conn, from_stop, to_stop, tomorrow_type, operator),
+                        search_cache.direct_connections(
+                            conn, from_stop, to_stop, tomorrow_type, operator
+                        ),
                         expired_uct,
                     )
                 direct_df = direct_df.head(10)
@@ -321,7 +326,9 @@ def search_page(
         if direct_df.empty:
             logger.info("No direct connections, searching for transfers...")
             transfer_df = _without_expired_transfers(
-                find_transfer_connections(conn, from_stop, to_stop, day_type, operator=operator),
+                search_cache.transfer_connections(
+                    conn, from_stop, to_stop, day_type, operator=operator
+                ),
                 expired_uct,
             )
             if window.mode == ARRIVE:
@@ -336,7 +343,7 @@ def search_page(
                     logger.info("No upcoming transfers today, showing tomorrow's departures")
                     if tomorrow_type != day_type:
                         transfer_df = _without_expired_transfers(
-                            find_transfer_connections(
+                            search_cache.transfer_connections(
                                 conn, from_stop, to_stop, tomorrow_type, operator=operator
                             ),
                             expired_uct,
@@ -560,8 +567,8 @@ def search_page(
             }
         )
 
-    except Exception as e:
-        logger.error(f"Error in journey search: {e}", exc_info=True)
+    except Exception:
+        logger.exception("Error in journey search")
         return templates.TemplateResponse(
             request=request,
             name="pages/index.html",
@@ -575,7 +582,8 @@ def search_page(
                 "operator": operator,
                 **window_context,
                 "results": None,
-                "error": f"Error searching for journeys: {str(e)}",
+                # Fixed text: the exception (paths, SQL) stays in the log.
+                "error": SEARCH_ERROR,
                 "ls_stage": ls_stage,
                 "uct_stale_warning": uct_stale_warning,
                 "rail_notice": rail_notice,

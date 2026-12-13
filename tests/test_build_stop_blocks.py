@@ -12,7 +12,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-import system_map
+from halte.core import system_map
 from etl.build_stop_blocks import _detect_block_property, build
 
 

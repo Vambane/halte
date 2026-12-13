@@ -86,8 +86,13 @@ def test_api_docs_are_off_by_default(client, path):
     assert client.get(path).status_code == 404
 
 
-def test_render_start_command_hides_server_banner():
-    assert "--no-server-header" in (REPO / "render.yaml").read_text(encoding="utf-8")
+def test_deployment_docs_hide_the_server_banner():
+    # The live start command is set in Render's dashboard (DEPLOYMENT.md);
+    # the banner is hidden by this variable there, or by the flag elsewhere.
+    docs = (REPO / "DEPLOYMENT.md").read_text(encoding="utf-8")
+    assert "UVICORN_SERVER_HEADER=false" in docs
+    assert "--no-server-header" in docs
+    assert not (REPO / "render.yaml").exists()
 
 
 # ---------------------------------------------------------------------------

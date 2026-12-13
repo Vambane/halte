@@ -17,7 +17,7 @@ from functools import lru_cache
 
 import duckdb
 
-from system_map import _load_stop_coords, _match_coords, _station_coords
+from halte.core.system_map import _load_stop_coords, _match_coords, _station_coords
 
 
 @lru_cache(maxsize=1)

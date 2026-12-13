@@ -1,6 +1,6 @@
 # Deployment Guide — MyCiTi Bus Timetable
 
-Production surface is **FastAPI + Jinja** (`fastapi_app/`). Streamlit (`app.py`) is for local development only.
+Production is **FastAPI + Jinja** (`fastapi_app/`) on Render. The timetable logic it uses lives in `halte/core/`.
 
 ---
 
@@ -20,38 +20,60 @@ Cold start must **not** run a full PDF ETL. The process rebuilds DuckDB from com
 
 ---
 
-## Option 1: Railway (preferred host notes)
+## Render (live)
 
-**Product note (Oct 2026):** Railway deploy is currently **parked** by product — keep these docs accurate for the day it is unpaused. Do not treat a live Railway URL as required for Now 2–4 merge.
+**Source of truth: the Render dashboard.** The live services were created in
+the dashboard, not from a Blueprint, so there is no `render.yaml` in the repo
+(an earlier one described settings the live service did not have). Change
+settings in the dashboard and update this table to match.
 
-**Why Railway:** fast deploys, simple GitHub connect, `$PORT` injection.
+Two web services in the Render workspace deploy this repository from `main`
+on every commit. Their settings as read from Render on 13 Dec 2026:
 
-### Steps (when unpaused)
+| Setting | `myciti-bus-timetable` | `mycity-bus-schedule` |
+|---|---|---|
+| Plan | Starter (0.5 CPU, 512 MB) | Free |
+| Region | Frankfurt | Frankfurt |
+| Branch / auto-deploy | `main`, on every commit | `main`, on every commit |
+| Build command | `pip install -r requirements.txt` | `pip install -r requirements.txt` |
+| Start command | `uvicorn fastapi_app.main:app --host 0.0.0.0 --port $PORT` | same |
+| Health check path | none set | none set |
+| Instances | 1 | 1 |
 
-1. Sign up: https://railway.app → Login with GitHub  
-2. New Project → Deploy from GitHub repo → `mycity-bus-schedule`  
-3. Start command (if not auto-detected):  
-   `uvicorn fastapi_app.main:app --host 0.0.0.0 --port $PORT --no-server-header`  
-4. Ensure `data/snapshot/*.parquet` is in the deployed tree (committed in repo).  
-5. Optional env: `ESP_API_KEY` for live load-shedding stage.  
-6. Settings → Generate Domain. Probe `GET /health` until `status=ok` and `db_ready=true`.
+Which of the two serves halte.co.za is set under each service's custom
+domains in the dashboard.
+
+Environment variables the app reads. Set them in the dashboard, never in the
+repo; this list says what each does, not which are set on the live services:
+
+- `PYTHON_VERSION=3.11`
+- `UVICORN_SERVER_HEADER=false` hides the `Server: uvicorn` banner, since the start command above has no `--no-server-header`.
+- `ESP_API_KEY` (optional) for the live load-shedding stage.
+- `FEEDBACK_EMAIL` (optional) shows the "Report a wrong time" link.
+- `RATE_LIMIT_PER_MINUTE` (optional, default 120) for `/search` and `/api/*`; `0` turns the limit off.
+- `ENABLE_DOCS=true` (optional) turns /docs, /redoc and /openapi.json back on.
+
+Render installs only `requirements.txt`. The scraping packages are in
+`requirements-etl.txt`, which only the refresh workflow and CI install.
+
+A free instance naps when idle, so the first visit after a quiet spell is a
+cold start; `/health` and the page shell answer once the process is up.
 
 ---
 
-## Option 2: Render (alternative)
+## Railway (parked)
 
-`render.yaml` is present for a free-tier Web Service. Same start command and snapshot rules as above.
+**Product note (Oct 2026):** Railway deploy is **parked** by product. Keep these notes accurate for the day it is unpaused.
 
-1. https://render.com → New → Web Service → connect the GitHub repo  
-2. Confirm start: `uvicorn fastapi_app.main:app --host 0.0.0.0 --port $PORT --no-server-header`  
-3. Free tier spins down after idle — first request is a cold start; `/health` and the Jinja shell (honest wake banner) should respond without a blank page once the process is up  
-4. Set `UVICORN_SERVER_HEADER=false`. It hides the `Server: uvicorn` banner even if the dashboard start command lacks `--no-server-header` (the live service's command is set in the dashboard, not from `render.yaml`).  
-5. Optional: `ESP_API_KEY`. `ENABLE_DOCS=true` turns /docs, /redoc and /openapi.json back on (off by default).
-   If the service was created in the dashboard rather than from `render.yaml`, update its start command there too
+1. https://railway.app → New Project → Deploy from GitHub repo  
+2. Start command: `uvicorn fastapi_app.main:app --host 0.0.0.0 --port $PORT --no-server-header`  
+3. Ensure `data/snapshot/*.parquet` is in the deployed tree (committed in repo).  
+4. Optional env: `ESP_API_KEY` for the live load-shedding stage.  
+5. Settings → Generate Domain. Probe `GET /health` until `status=ok` and `db_ready=true`.
 
 ---
 
-## Option 3: Fly.io (edge)
+## Fly.io (not set up)
 
 ```bash
 fly auth login
@@ -95,10 +117,10 @@ Also see `qa/live-smoke-checklist.md` once a public host is live.
 → Ensure `data/snapshot/*.parquet` is deployed. Do not expect PDF scraping on cold start.
 
 **`/health` returns 503 / `degraded`**  
-→ Connection pool or `scrape_log` missing. Check logs for `_ensure_database` / DuckDB errors.
+→ Database connection or `scrape_log` missing. Check logs for `_ensure_database` / DuckDB errors.
 
 **Slow first load on free tier**  
-→ Process spin-up, then snapshot→DuckDB rebuild. Subsequent requests use the pool. Honest wake copy appears when `db_ready` is false.
+→ Process spin-up, then snapshot→DuckDB rebuild. Later requests reuse the open connection. Honest wake copy appears when `db_ready` is false.
 
 **Static files missing**  
 → `fastapi_app/main.py` mounts `/static` from `fastapi_app/static/`.
