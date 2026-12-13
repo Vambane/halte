@@ -199,6 +199,7 @@ def load(
 
     con = duckdb.connect(str(db_path))
     started_at = datetime.now(timezone.utc)
+    in_transaction = False
 
     try:
         # Ensure schema exists (fresh DB) …
@@ -212,6 +213,12 @@ def load(
         for collection in data.values():
             for row in collection:
                 row.setdefault("operator", operator)
+
+        # One transaction for the delete, the inserts and the success row:
+        # a failure part-way rolls back to the previous data instead of
+        # leaving an operator half-deleted.
+        con.execute("BEGIN TRANSACTION")
+        in_transaction = True
 
         # Full-refresh for this operator only — other operators survive.
         _truncate_tables(con, operator=operator)
@@ -278,6 +285,9 @@ def load(
             ],
         )
 
+        con.execute("COMMIT")
+        in_transaction = False
+
         log.info(
             f"Load complete ({operator}) — "
             f"{routes_loaded} routes, {stops_loaded} stops, "
@@ -291,7 +301,12 @@ def load(
 
     except Exception as exc:
         log.error(f"Load failed: {exc}")
+        if in_transaction:
+            con.execute("ROLLBACK")
+            log.error(f"Rolled back; the previous {operator} data is unchanged.")
         try:
+            # The error row is its own transaction, so it survives the rollback.
+            con.execute("BEGIN TRANSACTION")
             con.execute(
                 """
                 INSERT INTO scrape_log
@@ -306,7 +321,12 @@ def load(
                     str(exc),
                 ],
             )
+            con.execute("COMMIT")
         except Exception as log_exc:
+            try:
+                con.execute("ROLLBACK")
+            except duckdb.Error:
+                pass  # no transaction left open
             log.warning(f"  Additionally, scrape_log error insert failed: {log_exc}")
         raise
 
