@@ -179,9 +179,59 @@ def test_snapshot_guard_reads_the_committed_snapshot():
 def test_refresh_workflow_is_weekly_guarded_and_tested():
     wf = (REPO / ".github" / "workflows" / "refresh-timetables.yml").read_text(encoding="utf-8")
     assert 'cron: "0 1 * * 1"' in wf and "workflow_dispatch" in wf
-    guard = wf.index("tools/check_snapshot.py")
-    scrape, tests, pr = (wf.index(s) for s in ("run_etl.py --all", "pytest -q", "gh pr create"))
-    assert scrape < guard < tests < pr
+    # Per-network refresh (scrape, load, guard each network), then tests, then PR.
+    refresh, tests, pr = (
+        wf.index(s) for s in ("tools/refresh_networks.py", "pytest -q", "gh pr create")
+    )
+    assert refresh < tests < pr
+    assert "run_etl.py --all" not in wf
+
+
+def test_ci_runs_on_pull_requests_and_actions_are_pinned():
+    import re
+
+    workflows = sorted((REPO / ".github" / "workflows").glob("*.yml"))
+    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "pull_request:" in ci
+    for wf in workflows:
+        for ref in re.findall(r"uses:\s*(\S+)", wf.read_text(encoding="utf-8")):
+            # owner/repo@<40-hex commit SHA>, never a movable tag like @v4
+            assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref), (wf.name, ref)
+    dependabot = (REPO / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    assert "package-ecosystem: pip" in dependabot
+    assert "package-ecosystem: github-actions" in dependabot
+
+
+def test_snapshot_guard_allow_loss_and_only():
+    old = {("myciti", "routes"): 47, ("uct", "routes"): 15, ("uct", "departures"): 1500}
+    shrunk = {**old, ("uct", "routes"): 5, ("uct", "departures"): 300}
+    assert check_snapshot.problems(old, shrunk) == [
+        "uct departures: 1500 -> 300", "uct routes: 15 -> 5",
+    ]
+    assert check_snapshot.problems(old, shrunk, allow_loss={"uct"}) == []
+    assert check_snapshot.problems(old, shrunk, only="myciti") == []
+
+
+def test_snapshot_guard_writes_step_summary_on_refusal(tmp_path, monkeypatch):
+    import duckdb
+
+    for name, n_routes in (("old", 10), ("new", 2)):
+        snap = tmp_path / name
+        snap.mkdir()
+        con = duckdb.connect()
+        con.execute(
+            "CREATE TABLE r AS SELECT 'uct' AS operator, 'R' || i AS route_id "
+            f"FROM range({n_routes}) t(i)"
+        )
+        con.execute(f"COPY r TO '{snap / 'routes.parquet'}' (FORMAT PARQUET)")
+        con.execute(f"COPY r TO '{snap / 'departures.parquet'}' (FORMAT PARQUET)")
+        con.close()
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    args = ["check_snapshot.py", str(tmp_path / "old"), str(tmp_path / "new")]
+    assert check_snapshot.main(args) == 1
+    assert "uct        routes            10 ->        2" in summary.read_text()
+    assert check_snapshot.main(args + ["--allow-loss", "uct"]) == 0
 
 
 # --- UCT expiry banner only where UCT is involved -----------------------------------------

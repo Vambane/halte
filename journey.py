@@ -4,12 +4,14 @@ journey.py — Direct and connecting bus journeys between two stops
 Powers the flight-search-style "From → To" results in the app.
 
 A direct connection is a single route+direction that serves both stops
-with the origin earlier in the stop sequence than the destination. Trips
-are not stored as entities, but within one route+direction+day the k-th
-departure at every stop belongs to the k-th trip — so pairing the k-th
-time at the origin with the k-th time at the destination reconstructs
-each trip's departure and arrival. When the two stops have unequal trip
-counts (some trips skip a stop), we fall back to the nearest later time.
+with the origin earlier in the trip than the destination. When departures
+carry a trip_id (Metrorail, and MyCiTi since its scraper emits one per
+timetable column), origin and destination times are paired within the
+same trip, which handles trips that skip stops and loop routes that pass
+a stop twice. Rows without a trip_id fall back to position: within one
+route+direction+day the k-th departure at every stop belongs to the k-th
+trip, and when the two stops have unequal trip counts (some trips skip a
+stop) each origin time pairs with the nearest later destination time.
 
 When no direct service exists, find_transfer_connections searches for
 journeys with one transfer (ride line A to a shared stop, change to
@@ -66,6 +68,48 @@ def _pair_times(from_times: list[str], to_times: list[str]) -> list[tuple[str, s
     return pairs
 
 
+def _pair_by_trip(
+    from_times: list[str], from_trips: list,
+    to_times: list[str], to_trips: list,
+) -> list[tuple[str, str]]:
+    """Pair origin and destination times that belong to the same trip.
+
+    Within a trip the arrival is the first destination time after the
+    origin time. When a trip passes the origin twice before reaching the
+    destination (a loop), the later boarding is kept: same arrival, shorter
+    ride. Times without a trip_id are paired by position instead
+    (_pair_times), so data that mixes both still works.
+    """
+    arrivals: dict[object, list[str]] = {}
+    for time, trip in zip(to_times, to_trips):
+        if trip is not None:
+            arrivals.setdefault(trip, []).append(time)
+    best: dict[tuple[object, str], str] = {}  # (trip, arr) -> latest dep
+    for dep, trip in zip(from_times, from_trips):
+        if trip is None:
+            continue
+        later = [t for t in arrivals.get(trip, ()) if t > dep]
+        if later:
+            key = (trip, min(later))
+            if key not in best or dep > best[key]:
+                best[key] = dep
+    pairs = [(dep, arr) for (_, arr), dep in best.items()]
+
+    untripped_from = [t for t, trip in zip(from_times, from_trips) if trip is None]
+    untripped_to = [t for t, trip in zip(to_times, to_trips) if trip is None]
+    if untripped_from and untripped_to:
+        pairs.extend(_pair_times(untripped_from, untripped_to))
+    return sorted(pairs)
+
+
+def _has_trip_ids(con: duckdb.DuckDBPyConnection) -> bool:
+    """True when the departures table has a trip_id column."""
+    return bool(con.execute(
+        "SELECT 1 FROM information_schema.columns "
+        "WHERE table_name = 'departures' AND column_name = 'trip_id'"
+    ).fetchone())
+
+
 def find_connections(
     con: duckdb.DuckDBPyConnection,
     from_stop: str,
@@ -83,9 +127,6 @@ def find_connections(
     duration_min, duration] sorted by departure time. Empty if no route
     serves both stops in that order.
     """
-    # Candidate route+directions: both stops served, origin first. Stop
-    # order within a direction is recovered from the first trip of the day
-    # (MIN departure), the same technique the system map uses.
     # Optional operator filter narrows departures to one network.
     op_filter = ""
     params: list = [day_type]
@@ -93,8 +134,88 @@ def find_connections(
         op_filter = "AND operator = ?"
         params.append(operator)
     params.extend([from_stop, to_stop])
+    has_trips = _has_trip_ids(con)
 
-    candidates = con.execute(
+    rows = []
+    for route_id, route_name, direction, dep, arr, by_trip in (
+        _trip_candidates(con, op_filter, params) if has_trips else []
+    ) + _positional_candidates(con, op_filter, params, has_trips):
+        minutes = _to_minutes(arr) - _to_minutes(dep)
+        # Guard against pathological pairings. Times paired within a trip
+        # (trip_id) are exact, and so is Metrorail (lines are split into
+        # exact stop patterns at load time), so a 1-3 minute hop is real.
+        # Positional pairing can misalign when trips skip stops; 5 minutes
+        # filters out the obvious impossibilities it produces.
+        exact = by_trip or str(route_id).startswith("MR-")
+        min_ride = 1 if exact else 5
+        if min_ride <= minutes <= 300:
+            rows.append({
+                "route_id": route_id,
+                "route_name": route_name,
+                "direction": direction,
+                "dep": dep,
+                "arr": arr,
+                "duration_min": minutes,
+                "duration": _fmt_duration(minutes),
+            })
+
+    if not rows:
+        return pd.DataFrame(columns=[
+            "route_id", "route_name", "direction",
+            "dep", "arr", "duration_min", "duration",
+        ])
+    return pd.DataFrame(rows).sort_values("dep").reset_index(drop=True)
+
+
+def _trip_candidates(con, op_filter: str, params: list) -> list[tuple]:
+    """(route_id, route_name, direction, dep, arr, True) paired by trip_id.
+
+    The join itself orders the stops: a trip counts only when it reaches the
+    destination after the origin, so skip-stop trips and loops are right.
+    """
+    df = con.execute(
+        f"""
+        WITH d AS (
+            SELECT route_id, direction, stop_name, departure_time, trip_id
+            FROM   departures
+            WHERE  day_type = ? {op_filter} AND trip_id IS NOT NULL
+        ),
+        a AS (
+            SELECT route_id, direction, trip_id,
+                   LIST(departure_time ORDER BY departure_time) AS times
+            FROM d WHERE stop_name = ? GROUP BY ALL
+        ),
+        b AS (
+            SELECT route_id, direction, trip_id,
+                   LIST(departure_time ORDER BY departure_time) AS times
+            FROM d WHERE stop_name = ? GROUP BY ALL
+        )
+        SELECT a.route_id, r.route_name, a.direction, a.trip_id,
+               a.times AS from_times, b.times AS to_times
+        FROM   a
+        JOIN   b USING (route_id, direction, trip_id)
+        JOIN   routes r ON r.route_id = a.route_id
+        """,
+        params,
+    ).fetchall()
+    out = []
+    for route_id, route_name, direction, trip, from_times, to_times in df:
+        for dep, arr in _pair_by_trip(
+            from_times, [trip] * len(from_times), to_times, [trip] * len(to_times)
+        ):
+            out.append((route_id, route_name, direction, dep, arr, True))
+    return out
+
+
+def _positional_candidates(con, op_filter: str, params: list, has_trips: bool) -> list[tuple]:
+    """(route_id, route_name, direction, dep, arr, False) paired by position.
+
+    Only for departures without a trip_id. Stop order within a direction is
+    recovered from the first trip of the day (MIN departure), the same
+    technique the system map uses.
+    """
+    no_trip = "AND trip_id IS NULL" if has_trips else ""
+    df = con.execute(
         f"""
         WITH ordered AS (
             SELECT   route_id,
@@ -104,7 +225,7 @@ def find_connections(
                      LIST(departure_time ORDER BY departure_time) AS times
             FROM     departures
             WHERE    day_type = ?
-                     {op_filter}
+                     {op_filter} {no_trip}
             GROUP BY route_id, direction, stop_name
         )
         SELECT  a.route_id,
@@ -120,37 +241,12 @@ def find_connections(
           AND   a.first_dep < b.first_dep
         """,
         params,
-    ).df()
-
-    rows = []
-    for _, cand in candidates.iterrows():
-        for dep, arr in _pair_times(list(cand["from_times"]), list(cand["to_times"])):
-            minutes = _to_minutes(arr) - _to_minutes(dep)
-            # Guard against pathological pairings (skipped-stop misalignment).
-            # Minimum 5 minutes filters out obvious impossibilities (1-3 min for
-            # long routes) from skip-stop patterns where unequal stop counts cause
-            # wrong trip pairing, while allowing legitimate short hops.
-            # Metrorail lines are split into exact stop patterns at load time
-            # (etl/scrape_metrorail.py), so pairing is exact and a 2-3 minute
-            # hop between neighbouring stations is real.
-            min_ride = 1 if str(cand["route_id"]).startswith("MR-") else 5
-            if min_ride <= minutes <= 300:
-                rows.append({
-                    "route_id": cand["route_id"],
-                    "route_name": cand["route_name"],
-                    "direction": cand["direction"],
-                    "dep": dep,
-                    "arr": arr,
-                    "duration_min": minutes,
-                    "duration": _fmt_duration(minutes),
-                })
-
-    if not rows:
-        return pd.DataFrame(columns=[
-            "route_id", "route_name", "direction",
-            "dep", "arr", "duration_min", "duration",
-        ])
-    return pd.DataFrame(rows).sort_values("dep").reset_index(drop=True)
+    ).fetchall()
+    return [
+        (route_id, route_name, direction, dep, arr, False)
+        for route_id, route_name, direction, from_times, to_times in df
+        for dep, arr in _pair_times(list(from_times), list(to_times))
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -176,12 +272,15 @@ _TRANSFER_COLUMNS = [
 def _load_lines(
     con: duckdb.DuckDBPyConnection, day_type: str,
     operator: str = "both",
-) -> dict[tuple[str, str], dict[str, tuple[str, list[str]]]]:
+) -> dict[tuple[str, str], dict[str, tuple[str, list[str], list]]]:
     """Group the day's departures into lines.
 
-    Returns {(route_id, direction): {stop_name: (first_dep, times)}} where
-    first_dep encodes the stop's position along the line (the first trip
-    of the day visits stops in order, as in the direct search).
+    Returns {(route_id, direction): {stop_name: (order_key, times, trips)}}.
+    order_key encodes the stop's position along the line: for lines with
+    trip_ids, the stop's time on the trip that serves the most stops (so a
+    stop only some trips serve still sorts in place); otherwise the stop's
+    first departure of the day, as in the direct search. trips holds each
+    time's trip_id (None when the data has none), aligned with times.
 
     Args:
         operator: 'myciti', 'uct', 'metrorail', or 'both' (no operator filter).
@@ -191,6 +290,11 @@ def _load_lines(
     if operator != "both":
         op_filter = "AND operator = ?"
         params.append(operator)
+    # Older snapshots have no trip_id column: substitute a typed NULL, and
+    # leave it out of the sort keys (DuckDB rejects a literal in ORDER BY).
+    has_trips = _has_trip_ids(con)
+    trip_col = "trip_id" if has_trips else "CAST(NULL AS VARCHAR)"
+    sort = "departure_time, trip_id" if has_trips else "departure_time"
 
     df = con.execute(
         f"""
@@ -198,30 +302,54 @@ def _load_lines(
                  direction,
                  stop_name,
                  MIN(departure_time) AS first_dep,
-                 LIST(departure_time ORDER BY departure_time) AS times
+                 LIST(departure_time ORDER BY {sort}) AS times,
+                 LIST({trip_col} ORDER BY {sort}) AS trips
         FROM     departures
         WHERE    day_type = ?
                  {op_filter}
         GROUP BY route_id, direction, stop_name
         """,
         params,
-    ).df()
-    lines: dict[tuple[str, str], dict[str, tuple[str, list[str]]]] = {}
-    for row in df.itertuples():
-        lines.setdefault((row.route_id, row.direction), {})[row.stop_name] = (
-            row.first_dep, list(row.times),
+    ).fetchall()
+    lines: dict[tuple[str, str], dict[str, tuple[str, list[str], list]]] = {}
+    for route_id, direction, stop_name, first_dep, times, trips in df:
+        lines.setdefault((route_id, direction), {})[stop_name] = (
+            first_dep, list(times), list(trips),
         )
+    for stops in lines.values():
+        _order_by_longest_trip(stops)
     return lines
 
 
+def _order_by_longest_trip(stops: dict[str, tuple[str, list[str], list]]) -> None:
+    """Replace order keys with times on the trip that serves the most stops."""
+    served: dict[object, int] = {}
+    for _, _, trips in stops.values():
+        for trip in set(trips):
+            if trip is not None:
+                served[trip] = served.get(trip, 0) + 1
+    if not served:
+        return
+    longest = max(served, key=lambda t: (served[t], str(t)))
+    for name, (first_dep, times, trips) in stops.items():
+        on_trip = [t for t, trip in zip(times, trips) if trip == longest]
+        stops[name] = (min(on_trip) if on_trip else first_dep, times, trips)
+
+
 def _leg_pairs(
-    stops: dict[str, tuple[str, list[str]]], s1: str, s2: str,
+    stops: dict[str, tuple[str, list[str], list]], s1: str, s2: str,
 ) -> list[tuple[str, str, int, int]]:
     """Sane (dep, arr, dep_min, arr_min) tuples riding one line s1 → s2."""
-    if stops[s1][0] >= stops[s2][0]:  # s2 not downstream of s1
+    trips1, trips2 = stops[s1][2], stops[s2][2]
+    if any(t is not None for t in trips1) and any(t is not None for t in trips2):
+        # Paired within each trip: only trips that reach s2 after s1 count.
+        raw = _pair_by_trip(stops[s1][1], trips1, stops[s2][1], trips2)
+    elif stops[s1][0] >= stops[s2][0]:  # s2 not downstream of s1
         return []
+    else:
+        raw = _pair_times(stops[s1][1], stops[s2][1])
     pairs = []
-    for dep, arr in _pair_times(stops[s1][1], stops[s2][1]):
+    for dep, arr in raw:
         minutes = _to_minutes(arr) - _to_minutes(dep)
         if 0 < minutes <= MAX_LEG_MIN:
             pairs.append((dep, arr, _to_minutes(dep), _to_minutes(arr)))

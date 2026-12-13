@@ -82,8 +82,11 @@ RAIL_COLORS = {
 RAIL_FALLBACK = "#5B2C83"
 
 
-def _route_color(route_id: str, trunk_i: int, direct_i: int,
-                 area_i: int, uct_i: int = 0, cput_i: int = 0) -> str:
+# One counter per palette keeps each category's colours apart.
+def _route_color(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    route_id: str, trunk_i: int, direct_i: int,
+    area_i: int, uct_i: int = 0, cput_i: int = 0,
+) -> str:
     """Pick a color from the palette matching the route's category."""
     if route_id.startswith("MR-"):
         return RAIL_COLORS.get(route_id, RAIL_FALLBACK)

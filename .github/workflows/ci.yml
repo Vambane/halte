@@ -1,6 +1,11 @@
 name: CI
 
-on: [push]
+# Pull requests get checked before they merge, and main is checked again
+# after each merge. Dependabot keeps the pinned action SHAs current.
+on:
+  push:
+    branches: [main]
+  pull_request:
 
 # Least privilege: CI only needs to read the code.
 permissions:
@@ -20,9 +25,9 @@ jobs:
       # not a package: put the root on the path for pylint and pytest alike.
       PYTHONPATH: ${{ github.workspace }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: ${{ matrix.python-version }}
         cache: pip
